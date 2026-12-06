@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Proyecto
+
+Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando con tarjeta de crédito. Hoy solo existe el backend (`backend/`, NestJS 11 + TypeScript) y la documentación (`docs/`, en español).
+
+## Comandos (desde `backend/`)
+
+```bash
+npm run start:dev                     # servidor con recarga en http://localhost:3000 (PORT)
+npm run build                         # compila a dist/ con nest build
+npm run lint                          # ESLint + Prettier (con --fix)
+npm test                              # pruebas unitarias: src/**/*.spec.ts
+npm run test:e2e                      # pruebas e2e: test/**/*.e2e-spec.ts (config: test/jest-e2e.json)
+npm run test:cov                      # cobertura (salida en backend/coverage/)
+npx jest src/ruta/archivo.spec.ts     # una sola prueba por archivo
+npx jest -t "nombre del test"         # una sola prueba por nombre
+```
+
+Verificador de arquitectura (desde la raíz del repo):
+
+```bash
+node .claude/skills/hexagonal-architecture/scripts/check-architecture.mjs   # sale con 0 = OK, 1 = violaciones
+```
+
+## Arquitectura del backend
+
+Arquitectura hexagonal (puertos y adaptadores) en `backend/src`, con la regla de dependencias `infrastructure → application → domain`, y `shared/` accesible desde todas:
+
+- `domain/` (entities, errors, ports), `application/use-cases/` y `shared/` son TypeScript puro: no importan `@nestjs/*`, `node:*`, SDKs ni ningún paquete npm, y las entidades no llevan decoradores.
+- `infrastructure/adapters/` contiene los adaptadores: `http/` (entrada), `persistence/` y `payment-gateway/` (salida). `infrastructure/config/` lee el entorno.
+- Los archivos en la raíz de `src/` (`app.module.ts`, `main.ts`) son la raíz de composición: ninguna capa los importa, y no se crean otras carpetas de primer nivel en `src/` (el verificador lo rechaza).
+- Cada puerto exporta su interfaz junto a un token `Symbol` (`PRODUCT_REPOSITORY`); el módulo lo enlaza con `{ provide: TOKEN, useClass: Adaptador }`. Los casos de uso no tienen decoradores: se registran con `useFactory` + `inject: [TOKEN]` y exponen un único `execute`.
+- Dominio y casos de uso se prueban con dobles en memoria de los puertos, sin `Test.createTestingModule`; el `.spec.ts` va junto al archivo.
+
+**Todo cambio en `backend/src` debe pasar por la skill `hexagonal-architecture`** (`.claude/skills/hexagonal-architecture/SKILL.md`): antes de escribir el código, para decidir la capa, y al terminar, para ejecutar el verificador y el checklist. Una tarea del backend no está terminada si el verificador falla.
+
+`app.controller.ts` y `app.service.ts` son los ejemplos de NestJS y se reemplazarán.
+
+## Restricciones del proyecto
+
+- **Pruebas con Jest** (requisito). Por eso se usa NestJS 11 (CommonJS) y no NestJS 12 (solo ESM y Vitest por defecto).
+- **El repositorio es público y no debe contener el nombre de la empresa de la pasarela de pagos** en ningún archivo, rama ni mensaje. Se habla de "pasarela de pagos" / "payment provider". Las URLs y llaves del sandbox van solo en archivos `.env` (ignorados por git).
+- Los datos de la tarjeta nunca deben llegar al backend: se tokenizan en el navegador y el backend solo recibe el token.
+
+## Forma de trabajo
+
+- **Paso a paso:** implementar solo el paso pedido, verificar y proponer el siguiente. No adelantar funcionalidades.
+- **El usuario hace los commits manualmente.** No ejecutar `git add`, `git commit` ni `git push`; al terminar un paso, sugerir el mensaje de commit (Conventional Commits).
+- Ramas `feature/<nombre>` desde `main`, integradas con pull request.
+- **La documentación describe solo lo implementado.** Cada paso actualiza en el mismo cambio `README.md`, `backend/README.md` y `docs/*.md` con lo que se agregó; nada de secciones "pendiente" ni tecnologías futuras.
