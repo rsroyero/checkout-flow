@@ -48,7 +48,8 @@ Ante la duda: si la lógica respondería igual con otra base de datos u otro fra
 - TypeScript puro: tipos/clases y funciones sin decoradores ni dependencias externas.
 - Las reglas de negocio viven aquí (por ejemplo, "no se puede vender más que el stock"), no en los casos de uso ni en los controladores.
 - Las entidades son clases con sus reglas como métodos. Los campos se declaran como parámetros `readonly` del constructor (`constructor(readonly id: string, ...) {}`), sin un tipo `Props` aparte; los parámetros opcionales van al final.
-- Los errores de negocio se devuelven como valores; no se lanzan excepciones HTTP.
+- Los errores de negocio son clases propias en `domain/errors/` que extienden `DomainError` y se lanzan desde el dominio. Nunca son excepciones HTTP: la capa HTTP las traduce a un código de respuesta.
+- Las entidades son inmutables: un método que cambia el estado devuelve una entidad nueva.
 
 **Puertos** (`domain/ports/`)
 - Una interfaz por puerto, expresada en términos del dominio (recibe y devuelve entidades, nunca tipos de un SDK ni registros de base de datos).
@@ -57,7 +58,6 @@ Ante la duda: si la lógica respondería igual con otra base de datos u otro fra
 **Casos de uso** (`application/use-cases/`)
 - Clases sin decoradores de NestJS. Reciben los puertos por constructor (tipados con la interfaz) y exponen un único método `execute`.
 - Solo orquestan: llaman a puertos y a reglas del dominio. No conocen HTTP, DynamoDB ni la pasarela.
-- Cuando exista el tipo `Result` en `shared/`, devuelven `Result` en lugar de lanzar excepciones.
 
 **Adaptadores** (`infrastructure/adapters/`)
 - Los de salida implementan un puerto (`implements ProductRepository`) y traducen entre el formato externo y las entidades del dominio. Ningún tipo externo cruza hacia adentro.

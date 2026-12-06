@@ -62,6 +62,20 @@ En `domain/entities/`, una por archivo. Son clases cuyos campos se declaran como
 | `Transaction` | `TransactionStatus`: `PENDING`, `APPROVED`, `DECLINED`, `ERROR` |
 | `Delivery` | `DeliveryStatus`: `PENDING`, `ASSIGNED`, `CANCELLED` |
 
+Las entidades son inmutables: un método que cambia el estado devuelve una entidad nueva.
+
+| Método | Regla | Error |
+|---|---|---|
+| `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas | `InsufficientStockError` si no hay suficientes disponibles |
+| `Product.confirmReservation(quantity)` | Pago aprobado: las unidades reservadas se venden | `InsufficientReservedStockError` si no hay suficientes reservadas |
+| `Product.releaseReservation(quantity)` | Pago fallido o reserva vencida: las unidades vuelven a estar disponibles | `InsufficientReservedStockError` si no hay suficientes reservadas |
+
+Todos lanzan `InvalidQuantityError` si la cantidad no es un entero positivo.
+
+## Errores del dominio
+
+En `domain/errors/`. Extienden `DomainError` y se lanzan desde el dominio; la capa HTTP los traduce a un código de respuesta.
+
 ## Verificación automática
 
 El script `.claude/skills/hexagonal-architecture/scripts/check-architecture.mjs` revisa los imports de `backend/src` y falla si alguno rompe la regla de dependencias:
