@@ -69,8 +69,17 @@ Las entidades son inmutables: un método que cambia el estado devuelve una entid
 | `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas | `InsufficientStockError` si no hay suficientes disponibles |
 | `Product.confirmReservation(quantity)` | Pago aprobado: las unidades reservadas se venden | `InsufficientReservedStockError` si no hay suficientes reservadas |
 | `Product.releaseReservation(quantity)` | Pago fallido o reserva vencida: las unidades vuelven a estar disponibles | `InsufficientReservedStockError` si no hay suficientes reservadas |
+| `Transaction.create(...)` | Crea la transacción en `PENDING`, copia el precio del producto y calcula el total (precio × cantidad + tarifa base + envío) y el vencimiento de la reserva | |
+| `Transaction.approve(...)` | Pago aprobado: pasa a `APPROVED` | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Transaction.decline(...)` | Pago rechazado: pasa a `DECLINED` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Transaction.fail(...)` | Error en el pago o reserva vencida: pasa a `ERROR` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Delivery.create(...)` | Crea la entrega en `PENDING` | |
+| `Delivery.assign()` | Pago aprobado: pasa a `ASSIGNED` | `DeliveryNotPendingError` si ya no está en `PENDING` |
+| `Delivery.cancel()` | Pago fallido o reserva vencida: pasa a `CANCELLED` | `DeliveryNotPendingError` si ya no está en `PENDING` |
+| `Customer.create(...)` | Crea el cliente con el email normalizado (sin espacios y en minúsculas) | |
+| `Customer.updateContact(...)` | Cliente que vuelve a comprar: actualiza nombre y teléfono; el email no cambia | |
 
-Todos lanzan `InvalidQuantityError` si la cantidad no es un entero positivo.
+Los métodos que reciben una cantidad lanzan `InvalidQuantityError` si no es un entero positivo.
 
 ## Errores del dominio
 
