@@ -30,6 +30,7 @@ Ninguna capa importa la raíz de composición. No se crean carpetas de primer ni
 | Si el código… | Va en |
 |---|---|
 | Representa un concepto del negocio y sus invariantes (stock, totales, estados válidos) | `domain/entities/` |
+| Enumera valores fijos del negocio (estados) | `domain/enums/` (`enum` de texto, uno por archivo) |
 | Describe un error de negocio | `domain/errors/` |
 | Define lo que el núcleo necesita del exterior (guardar, consultar, cobrar) | `domain/ports/` (interfaz + token) |
 | Orquesta una acción del usuario (comprar, pagar, consultar) | `application/use-cases/` (un caso de uso por archivo) |
@@ -46,6 +47,7 @@ Ante la duda: si la lógica respondería igual con otra base de datos u otro fra
 **Dominio**
 - TypeScript puro: tipos/clases y funciones sin decoradores ni dependencias externas.
 - Las reglas de negocio viven aquí (por ejemplo, "no se puede vender más que el stock"), no en los casos de uso ni en los controladores.
+- Las entidades son clases con sus reglas como métodos. Los campos se declaran como parámetros `readonly` del constructor (`constructor(readonly id: string, ...) {}`), sin un tipo `Props` aparte; los parámetros opcionales van al final.
 - Los errores de negocio se devuelven como valores; no se lanzan excepciones HTTP.
 
 **Puertos** (`domain/ports/`)

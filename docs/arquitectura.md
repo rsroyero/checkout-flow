@@ -20,6 +20,7 @@ Las dependencias siempre apuntan hacia el centro:
 backend/src/
 ├── domain/
 │   ├── entities/
+│   ├── enums/
 │   ├── errors/
 │   └── ports/
 ├── application/
@@ -38,6 +39,7 @@ backend/src/
 | Carpeta | Responsabilidad |
 |---|---|
 | `domain/entities` | Entidades del negocio y sus reglas |
+| `domain/enums` | Valores fijos del negocio, como los estados |
 | `domain/errors` | Errores de negocio |
 | `domain/ports` | Interfaces que el dominio necesita del exterior |
 | `application/use-cases` | Casos de uso que orquestan el dominio y los puertos |
@@ -48,6 +50,17 @@ backend/src/
 | `shared` | Utilidades transversales sin conocimiento del negocio |
 | `app.module.ts` | Módulo raíz de NestJS |
 | `main.ts` | Punto de entrada de la aplicación |
+
+## Entidades del dominio
+
+En `domain/entities/`, una por archivo. Son clases cuyos campos se declaran como parámetros `readonly` del constructor. Tienen los atributos del [modelo de datos](modelo-de-datos.md), sin los atributos propios de DynamoDB (`recordType`, `pendingStatus`).
+
+| Entidad | Estados (`domain/enums/`) |
+|---|---|
+| `Product` | |
+| `Customer` | |
+| `Transaction` | `TransactionStatus`: `PENDING`, `APPROVED`, `DECLINED`, `ERROR` |
+| `Delivery` | `DeliveryStatus`: `PENDING`, `ASSIGNED`, `CANCELLED` |
 
 ## Verificación automática
 
