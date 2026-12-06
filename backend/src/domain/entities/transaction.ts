@@ -8,37 +8,27 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 
 export class Transaction {
   constructor(
-    /** Transaction number; also the reference sent to the payment provider. */
     readonly id: string,
     readonly status: TransactionStatus,
     readonly productId: string,
     readonly customerId: string,
     readonly customerEmail: string,
     readonly quantity: number,
-    /** Unit price when the transaction was created. */
     readonly unitPriceInCents: number,
     readonly productAmountInCents: number,
     readonly baseFeeInCents: number,
     readonly deliveryFeeInCents: number,
     readonly totalAmountInCents: number,
     readonly currency: string,
-    /** When the stock reservation expires. */
     readonly expiresAt: Date,
     readonly createdAt: Date,
     readonly updatedAt: Date,
     readonly cardBrand?: string,
     readonly cardLastFour?: string,
-    /** Id assigned by the payment provider, once the payment is created. */
     readonly gatewayTransactionId?: string,
-    /** Reason for a declined or failed payment. */
     readonly statusMessage?: string,
   ) {}
 
-  /**
-   * Creates a PENDING transaction for `quantity` units of `product`.
-   * The unit price is copied from the product, and the total is
-   * unit price × quantity + base fee + delivery fee.
-   */
   static create(
     id: string,
     product: Product,
@@ -73,7 +63,6 @@ export class Transaction {
     );
   }
 
-  /** The payment provider approved the payment. */
   approve(gatewayTransactionId: string, now: Date = new Date()): Transaction {
     return this.close(
       TransactionStatus.APPROVED,
@@ -83,7 +72,6 @@ export class Transaction {
     );
   }
 
-  /** The payment provider declined the payment. */
   decline(
     gatewayTransactionId: string,
     statusMessage: string,
@@ -97,10 +85,6 @@ export class Transaction {
     );
   }
 
-  /**
-   * The payment failed or the reservation expired. The payment may not
-   * have reached the provider, so its id is optional.
-   */
   fail(
     statusMessage: string,
     gatewayTransactionId?: string,
@@ -114,7 +98,6 @@ export class Transaction {
     );
   }
 
-  /** A transaction only leaves PENDING once. */
   private close(
     status: TransactionStatus,
     gatewayTransactionId: string | undefined,

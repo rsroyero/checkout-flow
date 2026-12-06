@@ -1,4 +1,3 @@
-/** Base class for business rule violations raised by the domain. */
 export abstract class DomainError extends Error {
   constructor(message: string) {
     super(message);

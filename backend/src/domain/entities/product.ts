@@ -10,15 +10,12 @@ export class Product {
     readonly imageUrl: string,
     readonly priceInCents: number,
     readonly currency: string,
-    /** Units that can be bought; the stock shown to the customer. */
     readonly availableStock: number,
-    /** Units held by transactions waiting for the payment result. */
     readonly reservedStock: number,
     readonly createdAt: Date,
     readonly updatedAt: Date,
   ) {}
 
-  /** Holds units for a new transaction: they stop being available. */
   reserve(quantity: number, now: Date = new Date()): Product {
     this.assertValidQuantity(quantity);
     if (quantity > this.availableStock) {
@@ -31,7 +28,6 @@ export class Product {
     );
   }
 
-  /** The payment was approved: the reserved units are sold. */
   confirmReservation(quantity: number, now: Date = new Date()): Product {
     this.assertReserved(quantity);
     return this.withStock(
@@ -41,7 +37,6 @@ export class Product {
     );
   }
 
-  /** The payment failed or the reservation expired: the units are available again. */
   releaseReservation(quantity: number, now: Date = new Date()): Product {
     this.assertReserved(quantity);
     return this.withStock(
