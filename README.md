@@ -32,6 +32,24 @@ Verificación de la regla de dependencias:
 node .claude/skills/hexagonal-architecture/scripts/check-architecture.mjs
 ```
 
+## Modelo de datos
+
+Los datos se guardan en Amazon DynamoDB, en tres tablas:
+
+| Tabla | Partition key | Sort key | Contenido |
+|---|---|---|---|
+| `products` | `productId` | | Catálogo, con stock disponible y stock reservado |
+| `customers` | `email` | | Clientes |
+| `transactions` | `transactionId` | `recordType` (`TRANSACTION` / `DELIVERY`) | Cada transacción y su entrega, en la misma partición |
+
+El stock se reserva al crear la transacción, se descuenta si el pago se aprueba y se libera si el pago falla o la reserva vence.
+
+Detalle en [docs/modelo-de-datos.md](docs/modelo-de-datos.md).
+
+## Seguridad
+
+Los datos de la tarjeta nunca llegan al backend ni se guardan: el navegador los envía directamente a la pasarela de pagos, que devuelve un token de un solo uso. Lineamientos de PCI DSS y OWASP Top 10 en [docs/seguridad.md](docs/seguridad.md).
+
 ## Requisitos
 
 - Node.js 22 o superior
