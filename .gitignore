@@ -26,3 +26,6 @@ Thumbs.db
 .claude/settings.local.json
 .claude/*.local
 CLAUDE.local.md
+
+# Paquete de despliegue de AWS
+.aws-build/

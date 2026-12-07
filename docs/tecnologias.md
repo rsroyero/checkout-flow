@@ -14,6 +14,19 @@
 
 **¿Por qué NestJS 11 y no 12?** NestJS 12 solo funciona con ESM y usa Vitest por defecto. Las pruebas del proyecto se escriben con Jest, que funciona de forma estable con proyectos CommonJS como los de NestJS 11.
 
+## AWS
+
+| Servicio | Uso |
+|---|---|
+| DynamoDB | Base de datos: tablas `products`, `customers` y `transactions` con capacidad aprovisionada baja (capa gratuita) |
+| Lambda | Ejecuta la API NestJS (Node.js 22, arm64), con [@codegenie/serverless-express](https://github.com/CodeGenieApp/serverless-express) |
+| API Gateway (API HTTP) | Expone la Lambda con HTTPS |
+| CloudWatch Logs | Logs de la API, 7 días |
+| CloudFormation + SAM | Infraestructura como código (`backend/template.yaml`), desplegada con el AWS CLI |
+| AWS SDK v3 | `@aws-sdk/client-dynamodb` y `@aws-sdk/lib-dynamodb`; en pruebas, `aws-sdk-client-mock` |
+
+**¿Por qué Lambda y DynamoDB?** Ambos tienen capa gratuita permanente y no cobran por estar encendidos: la API solo consume recursos cuando recibe peticiones.
+
 ## Frontend
 
 | Tecnología | Versión | Uso |
