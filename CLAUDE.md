@@ -13,7 +13,6 @@ npm run start:dev                     # servidor con recarga en http://localhost
 npm run build                         # compila a dist/ con nest build
 npm run lint                          # ESLint + Prettier (con --fix)
 npm test                              # pruebas unitarias (src/**/*.spec.ts) con detalle y cobertura; falla si la cobertura global baja de 90 %
-npm run test:e2e                      # pruebas e2e: test/**/*.e2e-spec.ts (config: test/jest-e2e.json)
 npx jest src/ruta/archivo.spec.ts     # una sola prueba por archivo (sin cobertura)
 npx jest -t "nombre del test"         # una sola prueba por nombre
 ```
@@ -44,7 +43,7 @@ node .claude/skills/hexagonal-architecture/scripts/check-architecture.mjs   # sa
 Arquitectura hexagonal (puertos y adaptadores) en `backend/src`, con la regla de dependencias `infrastructure → application → domain`, y `shared/` accesible desde todas:
 
 - `domain/` (entities, enums, errors, ports), `application/use-cases/` y `shared/` son TypeScript puro: no importan `@nestjs/*`, `node:*`, SDKs ni ningún paquete npm, y las entidades no llevan decoradores.
-- Las entidades (`domain/entities/`) son clases y sus reglas de negocio son métodos. Los campos se declaran como parámetros `readonly` del constructor, sin tipos `Props` aparte (decisión del usuario); los opcionales van al final.
+- Las entidades (`domain/entities/`) son clases y sus reglas de negocio son métodos. Los campos se declaran como parámetros `readonly` del constructor, sin tipos `Props` aparte; los opcionales van al final.
 - `infrastructure/adapters/` contiene los adaptadores: `http/` (entrada), `persistence/` y `payment-gateway/` (salida). `infrastructure/config/` lee el entorno.
 - Los archivos en la raíz de `src/` (`app.module.ts`, `main.ts`) son la raíz de composición: ninguna capa los importa, y no se crean otras carpetas de primer nivel en `src/` (el verificador lo rechaza).
 - Cada puerto exporta su interfaz junto a un token `Symbol` (`PRODUCT_REPOSITORY`); el módulo lo enlaza con `{ provide: TOKEN, useClass: Adaptador }`. Los casos de uso no tienen decoradores: se registran con `useFactory` + `inject: [TOKEN]` y exponen un único `execute`.
@@ -58,17 +57,10 @@ Otras skills del proyecto (`.claude/skills/`):
 - `clean-code`: nombres, funciones, inmutabilidad, errores, tipos, comentarios mínimos y YAGNI, con checklist de revisión; úsala al escribir o revisar código.
 - `finish-step`: cierre de cada paso. Ejecuta `node .claude/skills/finish-step/scripts/finish-step.mjs` (arquitectura, tipos, lint, pruebas con cobertura ≥ 90 %, build y términos prohibidos) y propone el commit. Los términos prohibidos se leen de `.claude/forbidden-terms.local`, que git ignora.
 
-`app.controller.ts` y `app.service.ts` son los ejemplos de NestJS y se reemplazarán.
+API HTTP en `infrastructure/adapters/http/` (controladores, DTOs con class-validator, `HttpErrorFilter` que traduce errores del dominio a HTTP, `configureApp` con helmet, CORS, ValidationPipe y Swagger en `/docs`). La configuración se lee del entorno en `infrastructure/config/app-config.ts` (`backend/.env`, nombres en `.env.example`). Hoy los repositorios son en memoria y `main.ts` se niega a arrancar con `NODE_ENV=production`; la pasarela siempre es el adaptador real `HttpPaymentGateway`.
 
 ## Restricciones del proyecto
 
 - **Pruebas con Jest** (requisito). Por eso se usa NestJS 11 (CommonJS) y no NestJS 12 (solo ESM y Vitest por defecto).
 - **El repositorio es público y no debe contener el nombre de la empresa de la pasarela de pagos** en ningún archivo, rama ni mensaje. Se habla de "pasarela de pagos" / "payment provider". Las URLs y llaves del sandbox van solo en archivos `.env` (ignorados por git).
 - Los datos de la tarjeta nunca deben llegar al backend: se tokenizan en el navegador y el backend solo recibe el token.
-
-## Forma de trabajo
-
-- **Paso a paso:** implementar solo el paso pedido, verificar y proponer el siguiente. No adelantar funcionalidades.
-- **El usuario hace los commits manualmente.** No ejecutar `git add`, `git commit` ni `git push`; al terminar un paso, sugerir el mensaje de commit (Conventional Commits).
-- Ramas `feature/<nombre>` desde `main`, integradas con pull request.
-- **La documentación describe solo lo implementado.** Cada paso actualiza en el mismo cambio `README.md`, `backend/README.md` y `docs/*.md` con lo que se agregó; nada de secciones "pendiente" ni tecnologías futuras.

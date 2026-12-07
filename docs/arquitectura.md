@@ -136,8 +136,16 @@ Un pago rechazado o fallido no lanza un error: el caso de uso devuelve la transa
 | `CustomerRepository` | `InMemoryCustomerRepository` |
 | `TransactionRepository` | `InMemoryTransactionRepository`: reserva, vende o libera el stock en la misma operación que guarda la transacción |
 | `IdGenerator` | `UuidIdGenerator` |
+| `PaymentGateway` | `HttpPaymentGateway` (ver abajo) |
 
 Los repositorios en memoria pierden los datos al reiniciar: sirven para desarrollo local y pruebas e2e, no para producción.
+
+`HttpPaymentGateway` usa la API REST de la pasarela de pagos:
+
+- `createPayment` lee los tokens de aceptación del comercio (términos y tratamiento de datos personales) con la llave pública. Luego crea el cobro con la llave privada: tarjeta tokenizada, una cuota, referencia igual al id de la transacción y firma de integridad SHA-256 de referencia + monto + moneda + secreto de integridad.
+- `findPayment` consulta el cobro con la llave privada.
+- Estados: `VOIDED` se trata como `DECLINED`, y un estado desconocido como `ERROR`. Cada petición tiene un límite de 10 segundos; una respuesta con error HTTP lanza `PaymentGatewayRequestError`.
+- La URL y las llaves se leen del entorno (`backend/.env`, ignorado por git; nombres en `backend/.env.example`).
 
 ## Errores del dominio
 
