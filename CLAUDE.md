@@ -31,7 +31,7 @@ npx jest src/ruta/archivo.spec.tsx    # una sola prueba por archivo
 
 Las pruebas del frontend usan `@swc/jest` y no `ts-jest`, porque TypeScript 7 (compilador nativo) no ofrece la API que ts-jest necesita. CSS e imágenes se reemplazan en las pruebas por `test/asset-stub.cjs`.
 
-Arquitectura del frontend (`docs/arquitectura-frontend.md`): Flux con Redux Toolkit. `src/app/` tiene el store (`makeStore`, `combineSlices`) y los hooks tipados `useAppDispatch`/`useAppSelector` (los únicos que usan los componentes); `src/features/<nombre>/` agrupa slice, thunks, componentes y pruebas; `src/services/` habla con el backend y la pasarela, sin React ni Redux, y solo lo llaman los thunks; `src/shared/` no importa nada del proyecto.
+Arquitectura del frontend (`docs/arquitectura-frontend.md`): Flux con Redux Toolkit. `src/app/` tiene el store (`makeStore`, `combineSlices`) y los hooks tipados `useAppDispatch`/`useAppSelector` (los únicos que usan los componentes); `src/features/<nombre>/` agrupa slice, thunks, componentes y pruebas; `src/services/` habla con el backend y la pasarela, sin React ni Redux, y solo lo llaman los thunks; `src/shared/` no importa nada del proyecto. Los servicios se inyectan en los thunks (`makeStore(services, preloadedState)`, `extra`); `main.tsx` los crea con `import.meta.env` (`frontend/.env`) y las pruebas usan `src/test-utils/`. El slice `checkout` (paso del flujo) se guarda en `localStorage` y se restaura al cargar; los datos de la tarjeta nunca entran al store, solo su token, franquicia y últimos 4 dígitos.
 
 Verificador de arquitectura (desde la raíz del repo):
 

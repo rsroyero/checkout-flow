@@ -13,7 +13,7 @@ const seedProduct = (
     id,
     name,
     description,
-    `/images/products/${id}.webp`,
+    `/images/products/${id}.svg`,
     priceInCents,
     'COP',
     availableStock,

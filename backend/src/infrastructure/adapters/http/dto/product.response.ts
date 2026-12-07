@@ -11,7 +11,7 @@ export class ProductResponse {
   @ApiProperty()
   readonly description: string;
 
-  @ApiProperty({ example: '/images/products/mechanical-keyboard.webp' })
+  @ApiProperty({ example: '/images/products/mechanical-keyboard.svg' })
   readonly imageUrl: string;
 
   @ApiProperty({ example: 18990000 })

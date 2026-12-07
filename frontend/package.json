@@ -13,6 +13,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@reduxjs/toolkit": "^2.16.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -70,7 +71,8 @@
       "src/**/*.{ts,tsx}",
       "!src/main.tsx",
       "!src/setup-tests.ts",
-      "!src/**/*.d.ts"
+      "!src/**/*.d.ts",
+      "!src/test-utils/**"
     ],
     "coverageDirectory": "coverage",
     "coverageReporters": [

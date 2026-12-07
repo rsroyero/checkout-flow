@@ -22,7 +22,7 @@ export const buildProduct = (availableStock = 10, reservedStock = 0) =>
     'mechanical-keyboard',
     'Teclado mecánico',
     'Teclado con switches rojos',
-    '/images/products/mechanical-keyboard.webp',
+    '/images/products/mechanical-keyboard.svg',
     18_990_000,
     'COP',
     availableStock,
