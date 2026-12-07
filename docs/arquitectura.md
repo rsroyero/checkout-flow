@@ -30,7 +30,9 @@ backend/src/
 │   ├── adapters/
 │   │   ├── http/
 │   │   ├── persistence/
-│   │   └── payment-gateway/
+│   │   │   └── in-memory/
+│   │   ├── payment-gateway/
+│   │   └── id-generator/
 │   └── config/
 ├── shared/
 ├── app.module.ts
@@ -46,8 +48,10 @@ backend/src/
 | `application/use-cases` | Casos de uso que orquestan el dominio y los puertos |
 | `application/payment` | Aplica el resultado de la pasarela a la transacción y su entrega; lo usan los casos de uso de transacciones |
 | `infrastructure/adapters/http` | Adaptador de entrada: controladores y validación de peticiones |
-| `infrastructure/adapters/persistence` | Adaptador de salida: implementación de los repositorios |
+| `infrastructure/adapters/persistence` | Adaptador de salida: implementación de los repositorios y productos de ejemplo (`products.seed.ts`) |
+| `infrastructure/adapters/persistence/in-memory` | Repositorios en memoria, para desarrollo local y pruebas e2e |
 | `infrastructure/adapters/payment-gateway` | Adaptador de salida: integración con la pasarela de pagos |
+| `infrastructure/adapters/id-generator` | Adaptador de salida: genera ids con UUID v4 (`crypto.randomUUID`) |
 | `infrastructure/config` | Configuración y variables de entorno |
 | `shared` | Utilidades transversales sin conocimiento del negocio |
 | `app.module.ts` | Módulo raíz de NestJS |
@@ -123,6 +127,17 @@ En `application/use-cases/`, uno por archivo. Son clases sin decoradores que rec
 | `PENDING` | `PENDING`, con el id del cobro | `PENDING` | Sigue reservado |
 
 Un pago rechazado o fallido no lanza un error: el caso de uso devuelve la transacción con su estado.
+
+## Adaptadores
+
+| Puerto | Adaptador |
+|---|---|
+| `ProductRepository` | `InMemoryProductRepository`, cargado con los productos de `products.seed.ts` |
+| `CustomerRepository` | `InMemoryCustomerRepository` |
+| `TransactionRepository` | `InMemoryTransactionRepository`: reserva, vende o libera el stock en la misma operación que guarda la transacción |
+| `IdGenerator` | `UuidIdGenerator` |
+
+Los repositorios en memoria pierden los datos al reiniciar: sirven para desarrollo local y pruebas e2e, no para producción.
 
 ## Errores del dominio
 

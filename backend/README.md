@@ -58,8 +58,10 @@ backend/
 │   ├── infrastructure/
 │   │   ├── adapters/
 │   │   │   ├── http/           Adaptador de entrada (controladores)
-│   │   │   ├── persistence/    Adaptador de salida (repositorios)
-│   │   │   └── payment-gateway/ Adaptador de salida (pasarela de pagos)
+│   │   │   ├── persistence/    Adaptador de salida (repositorios y productos de ejemplo)
+│   │   │   │   └── in-memory/  Repositorios en memoria (desarrollo local y e2e)
+│   │   │   ├── payment-gateway/ Adaptador de salida (pasarela de pagos)
+│   │   │   └── id-generator/   Adaptador de salida (ids con UUID)
 │   │   └── config/             Configuración
 │   ├── shared/                 Utilidades transversales
 │   ├── app.controller.ts       Controlador de ejemplo generado por Nest
