@@ -38,7 +38,6 @@ const transaction = Transaction.create(
   2,
   300_000,
   1_000_000,
-  15,
   createdAt,
 );
 

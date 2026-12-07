@@ -1,7 +1,6 @@
 import { DomainError } from '../errors/domain-error';
 import { InsufficientReservedStockError } from '../errors/insufficient-reserved-stock.error';
 import { InsufficientStockError } from '../errors/insufficient-stock.error';
-import { InvalidQuantityError } from '../errors/invalid-quantity.error';
 import { Customer } from './customer';
 import { Product } from './product';
 import { Transaction } from './transaction';
@@ -31,52 +30,57 @@ const pendingPurchase = (quantity: number): Transaction =>
     quantity,
     300000,
     1000000,
-    15,
     now,
   );
 
 describe('Product', () => {
-  describe('reserve', () => {
-    it('moves the units from available to reserved', () => {
-      const product = buildProduct(10, 0).reserve(2, now);
+  describe('applyStockChange', () => {
+    it('moves the units from available to reserved when the transaction is pending', () => {
+      const product = buildProduct(10, 0).applyStockChange(
+        pendingPurchase(2).stockChange(),
+        now,
+      );
 
       expect(product.availableStock).toBe(8);
       expect(product.reservedStock).toBe(2);
     });
 
     it('allows reserving all the available units', () => {
-      const product = buildProduct(2, 0).reserve(2, now);
+      const product = buildProduct(2, 0).applyStockChange(
+        pendingPurchase(2).stockChange(),
+        now,
+      );
 
       expect(product.availableStock).toBe(0);
       expect(product.reservedStock).toBe(2);
     });
 
     it('fails when there are not enough available units', () => {
-      expect(() => buildProduct(1, 3).reserve(2, now)).toThrow(
-        new InsufficientStockError('p-001', 2, 1),
-      );
+      expect(() =>
+        buildProduct(1, 3).applyStockChange(pendingPurchase(2).stockChange()),
+      ).toThrow(new InsufficientStockError('p-001', 2));
     });
-  });
 
-  describe('closeReservation', () => {
     it('sells the reserved units when the transaction was approved', () => {
-      const product = buildProduct(8, 2).closeReservation(
-        pendingPurchase(2).approve(now),
+      const product = buildProduct(8, 2).applyStockChange(
+        pendingPurchase(2).approve(now).stockChange(),
         now,
       );
 
       expect(product.availableStock).toBe(8);
       expect(product.reservedStock).toBe(0);
-      expect(product.updatedAt).toBe(now);
     });
 
     it.each(
       Object.entries({
         DECLINED: pendingPurchase(2).decline('Fondos insuficientes', now),
-        ERROR: pendingPurchase(2).fail('Reserva vencida', now),
+        ERROR: pendingPurchase(2).fail('Error en el pago', now),
       }),
     )('returns the units to the available stock when %s', (_, transaction) => {
-      const product = buildProduct(8, 3).closeReservation(transaction, now);
+      const product = buildProduct(8, 3).applyStockChange(
+        transaction.stockChange(),
+        now,
+      );
 
       expect(product.availableStock).toBe(10);
       expect(product.reservedStock).toBe(1);
@@ -84,25 +88,10 @@ describe('Product', () => {
 
     it('fails when fewer units are reserved than the transaction holds', () => {
       expect(() =>
-        buildProduct(8, 1).closeReservation(pendingPurchase(2).approve(now)),
+        buildProduct(8, 1).applyStockChange(
+          pendingPurchase(2).approve(now).stockChange(),
+        ),
       ).toThrow(new InsufficientReservedStockError('p-001', 2, 1));
-    });
-
-    it('uses the current date when no date is given', () => {
-      const before = Date.now();
-      const product = buildProduct(8, 2).closeReservation(
-        pendingPurchase(2).approve(now),
-      );
-
-      expect(product.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
-    });
-  });
-
-  describe('quantity validation', () => {
-    it.each([0, -1, 1.5, Number.NaN])('rejects %p as quantity', (quantity) => {
-      expect(() => buildProduct(10, 0).reserve(quantity, now)).toThrow(
-        new InvalidQuantityError(quantity),
-      );
     });
   });
 
@@ -110,7 +99,10 @@ describe('Product', () => {
     it('returns a new product and leaves the original unchanged', () => {
       const original = buildProduct(10, 0);
 
-      const reserved = original.reserve(2, now);
+      const reserved = original.applyStockChange(
+        pendingPurchase(2).stockChange(),
+        now,
+      );
 
       expect(reserved).not.toBe(original);
       expect(original.availableStock).toBe(10);
@@ -120,7 +112,10 @@ describe('Product', () => {
     it('keeps the other fields and updates updatedAt', () => {
       const original = buildProduct(10, 0);
 
-      const reserved = original.reserve(2, now);
+      const reserved = original.applyStockChange(
+        pendingPurchase(2).stockChange(),
+        now,
+      );
 
       expect(reserved).toEqual(
         expect.objectContaining({
@@ -138,7 +133,9 @@ describe('Product', () => {
 
     it('uses the current date when no date is given', () => {
       const before = Date.now();
-      const reserved = buildProduct(8, 2).reserve(1);
+      const reserved = buildProduct(8, 2).applyStockChange(
+        pendingPurchase(1).stockChange(),
+      );
 
       expect(reserved.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
     });
@@ -146,12 +143,12 @@ describe('Product', () => {
 
   describe('errors', () => {
     it('are domain errors named after their class', () => {
-      const error = new InsufficientStockError('p-001', 2, 1);
+      const error = new InsufficientStockError('p-001', 2);
 
       expect(error).toBeInstanceOf(DomainError);
       expect(error.name).toBe('InsufficientStockError');
       expect(error.message).toBe(
-        'Product p-001 has 1 units available, 2 requested',
+        'Product p-001 does not have 2 units available',
       );
     });
   });

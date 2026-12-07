@@ -32,7 +32,6 @@ const customer = new Customer(
 
 const BASE_FEE = 300000;
 const DELIVERY_FEE = 1000000;
-const RESERVATION_MINUTES = 15;
 
 const createCharged = () =>
   createPending().attachPayment('gw-123', 'VISA', '4242', createdAt);
@@ -45,7 +44,6 @@ const createPending = (quantity = 2) =>
     quantity,
     BASE_FEE,
     DELIVERY_FEE,
-    RESERVATION_MINUTES,
     createdAt,
   );
 
@@ -79,12 +77,6 @@ describe('Transaction', () => {
       expect(transaction.totalAmountInCents).toBe(3700000);
     });
 
-    it('sets the reservation expiry after the given minutes', () => {
-      const transaction = createPending();
-
-      expect(transaction.expiresAt).toEqual(new Date('2026-12-06T15:15:00Z'));
-    });
-
     it('has no payment data yet', () => {
       const transaction = createPending();
 
@@ -108,7 +100,6 @@ describe('Transaction', () => {
         1,
         BASE_FEE,
         DELIVERY_FEE,
-        RESERVATION_MINUTES,
       );
 
       expect(transaction.createdAt.getTime()).toBeGreaterThanOrEqual(before);
@@ -228,6 +219,31 @@ describe('Transaction', () => {
     );
   });
 
+  describe('stockChange', () => {
+    it('reserves the units while pending', () => {
+      expect(createPending(2).stockChange()).toEqual({
+        available: -2,
+        reserved: 2,
+      });
+    });
+
+    it('sells the reserved units when approved', () => {
+      expect(createPending(2).approve(later).stockChange()).toEqual({
+        available: 0,
+        reserved: -2,
+      });
+    });
+
+    it.each(
+      Object.entries({
+        DECLINED: createPending(2).decline('Rejected', later),
+        ERROR: createPending(2).fail('Timeout', later),
+      }),
+    )('returns the reserved units when %s', (_, transaction) => {
+      expect(transaction.stockChange()).toEqual({ available: 2, reserved: -2 });
+    });
+  });
+
   describe('immutability', () => {
     it('returns a new transaction and leaves the original unchanged', () => {
       const pending = createPending();
@@ -248,7 +264,6 @@ describe('Transaction', () => {
         expect.objectContaining({
           quantity: pending.quantity,
           totalAmountInCents: pending.totalAmountInCents,
-          expiresAt: pending.expiresAt,
           createdAt: pending.createdAt,
         }),
       );

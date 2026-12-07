@@ -29,7 +29,6 @@ const config: AppConfig = {
   checkout: {
     baseFeeInCents: 300_000,
     deliveryFeeInCents: 1_000_000,
-    reservationMinutes: 15,
   },
   paymentGateway: {
     baseUrl: 'https://gateway.test/v1',

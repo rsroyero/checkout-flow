@@ -16,8 +16,7 @@ export class InMemoryTransactionRepository implements TransactionRepository {
 
   create(transaction: Transaction, delivery: Delivery): Promise<void> {
     return runAsync(() => {
-      const product = this.productRepository.get(transaction.productId);
-      this.productRepository.replace(product.reserve(transaction.quantity));
+      this.applyStockChange(transaction);
       this.records.set(transaction.id, { transaction, delivery });
     });
   }
@@ -25,8 +24,7 @@ export class InMemoryTransactionRepository implements TransactionRepository {
   close(transaction: Transaction, delivery: Delivery): Promise<void> {
     return runAsync(() => {
       this.getPending(transaction.id);
-      const product = this.productRepository.get(transaction.productId);
-      this.productRepository.replace(product.closeReservation(transaction));
+      this.applyStockChange(transaction);
       this.records.set(transaction.id, { transaction, delivery });
     });
   }
@@ -42,13 +40,10 @@ export class InMemoryTransactionRepository implements TransactionRepository {
     return Promise.resolve(this.records.get(id) ?? null);
   }
 
-  findExpiredPending(now: Date): Promise<TransactionWithDelivery[]> {
-    return Promise.resolve(
-      [...this.records.values()].filter(
-        ({ transaction }) =>
-          transaction.status === TransactionStatus.PENDING &&
-          transaction.expiresAt <= now,
-      ),
+  private applyStockChange(transaction: Transaction): void {
+    const product = this.productRepository.get(transaction.productId);
+    this.productRepository.replace(
+      product.applyStockChange(transaction.stockChange()),
     );
   }
 

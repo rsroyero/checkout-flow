@@ -17,8 +17,6 @@ Parameters:
     Type: Number
   DeliveryFeeInCents:
     Type: Number
-  ReservationMinutes:
-    Type: Number
 
 Resources:
   ProductsTable:
@@ -48,18 +46,9 @@ Resources:
       AttributeDefinitions:
         - { AttributeName: transactionId, AttributeType: S }
         - { AttributeName: recordType, AttributeType: S }
-        - { AttributeName: pendingStatus, AttributeType: S }
-        - { AttributeName: expiresAt, AttributeType: S }
       KeySchema:
         - { AttributeName: transactionId, KeyType: HASH }
         - { AttributeName: recordType, KeyType: RANGE }
-      GlobalSecondaryIndexes:
-        - IndexName: pending-expiration-index
-          KeySchema:
-            - { AttributeName: pendingStatus, KeyType: HASH }
-            - { AttributeName: expiresAt, KeyType: RANGE }
-          Projection: { ProjectionType: KEYS_ONLY }
-          ProvisionedThroughput: { ReadCapacityUnits: 1, WriteCapacityUnits: 1 }
       ProvisionedThroughput: { ReadCapacityUnits: 3, WriteCapacityUnits: 3 }
 
   ApiLogGroup:
@@ -90,7 +79,6 @@ Resources:
           CORS_ORIGIN: !Sub https://${FrontendDistribution.DomainName}
           BASE_FEE_IN_CENTS: !Ref BaseFeeInCents
           DELIVERY_FEE_IN_CENTS: !Ref DeliveryFeeInCents
-          RESERVATION_MINUTES: !Ref ReservationMinutes
           PAYMENT_GATEWAY_BASE_URL: !Ref PaymentGatewayBaseUrl
           PAYMENT_GATEWAY_PUBLIC_KEY: !Ref PaymentGatewayPublicKey
           PAYMENT_GATEWAY_PRIVATE_KEY: !Ref PaymentGatewayPrivateKey

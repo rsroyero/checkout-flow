@@ -68,25 +68,14 @@ class InMemoryTransactionRepository implements TransactionRepository {
   constructor(private readonly productRepository: InMemoryProductRepository) {}
 
   create(transaction: Transaction, delivery: Delivery): Promise<void> {
-    const product = this.productRepository.get(transaction.productId);
-    this.productRepository.products.set(
-      product.id,
-      product.reserve(transaction.quantity),
-    );
+    this.applyStockChange(transaction);
     this.records.set(transaction.id, { transaction, delivery });
     return Promise.resolve();
   }
 
   close(transaction: Transaction, delivery: Delivery): Promise<void> {
     const stored = this.pending(transaction.id);
-    const product = this.productRepository.get(transaction.productId);
-    const { quantity } = transaction;
-    this.productRepository.products.set(
-      product.id,
-      transaction.status === TransactionStatus.APPROVED
-        ? adjustStock(product, 0, -quantity)
-        : adjustStock(product, quantity, -quantity),
-    );
+    this.applyStockChange(transaction);
     this.records.set(stored.transaction.id, { transaction, delivery });
     return Promise.resolve();
   }
@@ -101,8 +90,12 @@ class InMemoryTransactionRepository implements TransactionRepository {
     return Promise.resolve(this.records.get(id) ?? null);
   }
 
-  findExpiredPending(): Promise<TransactionWithDelivery[]> {
-    return Promise.resolve([]);
+  private applyStockChange(transaction: Transaction): void {
+    const product = this.productRepository.get(transaction.productId);
+    this.productRepository.products.set(
+      product.id,
+      product.applyStockChange(transaction.stockChange()),
+    );
   }
 
   private pending(id: string): TransactionWithDelivery {
@@ -128,23 +121,6 @@ class SequentialIdGenerator implements IdGenerator {
 
 const createdAt = new Date('2026-12-06T15:00:00Z');
 
-const adjustStock = (
-  product: Product,
-  availableChange: number,
-  reservedChange: number,
-): Product =>
-  new Product(
-    product.id,
-    product.name,
-    product.description,
-    product.imageUrl,
-    product.priceInCents,
-    product.currency,
-    product.availableStock + availableChange,
-    product.reservedStock + reservedChange,
-    product.createdAt,
-    product.updatedAt,
-  );
 const PRICE = 1_200_000;
 const BASE_FEE = 300_000;
 const DELIVERY_FEE = 1_000_000;
@@ -217,7 +193,6 @@ describe('CreateTransactionUseCase', () => {
       {
         baseFeeInCents: BASE_FEE,
         deliveryFeeInCents: DELIVERY_FEE,
-        reservationMinutes: 15,
       },
     );
   });
@@ -406,7 +381,7 @@ describe('CreateTransactionUseCase', () => {
     it('fails without saving anything when there is not enough stock', async () => {
       await expect(
         useCase.execute(buildInput({ quantity: 11 })),
-      ).rejects.toThrow(new InsufficientStockError('p-001', 11, 10));
+      ).rejects.toThrow(new InsufficientStockError('p-001', 11));
       expect(customers.customers.size).toBe(0);
       expect(transactions.records.size).toBe(0);
       expect(createPayment).not.toHaveBeenCalled();

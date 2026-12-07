@@ -4,7 +4,7 @@ import { TransactionNotPendingError } from '../errors/transaction-not-pending.er
 import { Customer } from './customer';
 import { Product } from './product';
 
-const MILLISECONDS_PER_MINUTE = 60_000;
+export type StockChange = { available: number; reserved: number };
 
 type TransactionChanges = Partial<
   Pick<
@@ -31,7 +31,6 @@ export class Transaction {
     readonly deliveryFeeInCents: number,
     readonly totalAmountInCents: number,
     readonly currency: string,
-    readonly expiresAt: Date,
     readonly createdAt: Date,
     readonly updatedAt: Date,
     readonly cardBrand?: string,
@@ -47,7 +46,6 @@ export class Transaction {
     quantity: number,
     baseFeeInCents: number,
     deliveryFeeInCents: number,
-    reservationMinutes: number,
     now: Date = new Date(),
   ): Transaction {
     if (!Number.isInteger(quantity) || quantity <= 0) {
@@ -68,10 +66,21 @@ export class Transaction {
       deliveryFeeInCents,
       productAmountInCents + baseFeeInCents + deliveryFeeInCents,
       product.currency,
-      new Date(now.getTime() + reservationMinutes * MILLISECONDS_PER_MINUTE),
       now,
       now,
     );
+  }
+
+  /** Pending reserves the units; approved sells them; declined or error returns them to the available stock. */
+  stockChange(): StockChange {
+    switch (this.status) {
+      case TransactionStatus.PENDING:
+        return { available: -this.quantity, reserved: this.quantity };
+      case TransactionStatus.APPROVED:
+        return { available: 0, reserved: -this.quantity };
+      default:
+        return { available: this.quantity, reserved: -this.quantity };
+    }
   }
 
   attachPayment(
@@ -121,7 +130,6 @@ export class Transaction {
       this.deliveryFeeInCents,
       this.totalAmountInCents,
       this.currency,
-      this.expiresAt,
       this.createdAt,
       now,
       changes.cardBrand ?? this.cardBrand,

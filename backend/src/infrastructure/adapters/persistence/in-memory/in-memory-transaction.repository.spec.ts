@@ -39,7 +39,6 @@ const createPending = (id: string, quantity = 2): Transaction =>
     quantity,
     300_000,
     1_000_000,
-    15,
     createdAt,
   );
 
@@ -86,7 +85,7 @@ describe('InMemoryTransactionRepository', () => {
     it('fails without storing anything when there is not enough stock', async () => {
       await expect(
         repository.create(createPending('t-001', 11), deliveryFor('t-001')),
-      ).rejects.toThrow(new InsufficientStockError('p-001', 11, 10));
+      ).rejects.toThrow(new InsufficientStockError('p-001', 11));
       await expect(repository.findById('t-001')).resolves.toBeNull();
       expect(stock()).toEqual({ availableStock: 10, reservedStock: 0 });
     });
@@ -158,32 +157,6 @@ describe('InMemoryTransactionRepository', () => {
         delivery,
       });
       expect(stock()).toEqual({ availableStock: 8, reservedStock: 2 });
-    });
-  });
-
-  describe('findExpiredPending', () => {
-    it('returns only the PENDING transactions whose reservation has expired', async () => {
-      const expired = await createStored('t-001');
-      const { transaction, delivery } = await createStored('t-002');
-      await repository.close(
-        transaction.approve(createdAt),
-        delivery.assign(createdAt),
-      );
-      const afterExpiration = new Date(
-        expired.transaction.expiresAt.getTime() + 1,
-      );
-
-      await expect(
-        repository.findExpiredPending(afterExpiration),
-      ).resolves.toEqual([expired]);
-    });
-
-    it('returns nothing before the reservation expires', async () => {
-      await createStored();
-
-      await expect(repository.findExpiredPending(createdAt)).resolves.toEqual(
-        [],
-      );
     });
   });
 });

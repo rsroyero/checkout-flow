@@ -24,7 +24,6 @@ export const loadConfig = (env: NodeJS.ProcessEnv): AppConfig => ({
   checkout: {
     baseFeeInCents: readPositiveInteger(env, 'BASE_FEE_IN_CENTS'),
     deliveryFeeInCents: readPositiveInteger(env, 'DELIVERY_FEE_IN_CENTS'),
-    reservationMinutes: readPositiveInteger(env, 'RESERVATION_MINUTES'),
   },
   paymentGateway: {
     baseUrl: readString(env, 'PAYMENT_GATEWAY_BASE_URL').replace(/\/+$/, ''),

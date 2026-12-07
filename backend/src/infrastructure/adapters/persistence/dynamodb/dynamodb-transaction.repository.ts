@@ -4,26 +4,22 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
-  GetCommand,
   PutCommand,
   QueryCommand,
   TransactWriteCommand,
   TransactWriteCommandInput,
-  paginateQuery,
 } from '@aws-sdk/lib-dynamodb';
 import { Delivery } from '../../../../domain/entities/delivery';
-import { Product } from '../../../../domain/entities/product';
 import { Transaction } from '../../../../domain/entities/transaction';
 import { TransactionStatus } from '../../../../domain/enums/transaction-status';
-import { ProductNotFoundError } from '../../../../domain/errors/product-not-found.error';
+import { InsufficientStockError } from '../../../../domain/errors/insufficient-stock.error';
 import { TransactionNotFoundError } from '../../../../domain/errors/transaction-not-found.error';
 import { TransactionNotPendingError } from '../../../../domain/errors/transaction-not-pending.error';
 import {
   TransactionRepository,
   TransactionWithDelivery,
 } from '../../../../domain/ports/transaction.repository';
-import { DynamoDbTables, PENDING_EXPIRATION_INDEX } from './dynamodb-tables';
-import { ProductItem, toProduct } from './product.item';
+import { DynamoDbTables } from './dynamodb-tables';
 import {
   DeliveryItem,
   RecordType,
@@ -38,13 +34,9 @@ type WriteItem = NonNullable<
   TransactWriteCommandInput['TransactItems']
 >[number];
 
-const MAX_STOCK_WRITE_ATTEMPTS = 3;
 const PRODUCT_WRITE = 0;
 const TRANSACTION_WRITE = 1;
-const RETRYABLE_PRODUCT_CODES = [
-  'ConditionalCheckFailed',
-  'TransactionConflict',
-];
+const CONDITION_FAILED = 'ConditionalCheckFailed';
 const IS_PENDING = '#status = :pending';
 const PENDING_VALUES = {
   ExpressionAttributeNames: { '#status': 'status' },
@@ -58,8 +50,7 @@ export class DynamoDbTransactionRepository implements TransactionRepository {
   ) {}
 
   create(transaction: Transaction, delivery: Delivery): Promise<void> {
-    return this.writeWithStock(transaction, (product) => [
-      this.stockUpdate(product, product.reserve(transaction.quantity)),
+    return this.writeWithStock(transaction, [
       {
         Put: {
           TableName: this.tables.transactions,
@@ -76,8 +67,7 @@ export class DynamoDbTransactionRepository implements TransactionRepository {
   }
 
   close(transaction: Transaction, delivery: Delivery): Promise<void> {
-    return this.writeWithStock(transaction, (product) => [
-      this.stockUpdate(product, product.closeReservation(transaction)),
+    return this.writeWithStock(transaction, [
       {
         Put: {
           TableName: this.tables.transactions,
@@ -136,95 +126,66 @@ export class DynamoDbTransactionRepository implements TransactionRepository {
     };
   }
 
-  async findExpiredPending(now: Date): Promise<TransactionWithDelivery[]> {
-    const ids: string[] = [];
-    const pages = paginateQuery(
-      { client: this.client },
-      {
-        TableName: this.tables.transactions,
-        IndexName: PENDING_EXPIRATION_INDEX,
-        KeyConditionExpression:
-          'pendingStatus = :pending AND expiresAt <= :now',
-        ExpressionAttributeValues: {
-          ':pending': TransactionStatus.PENDING,
-          ':now': now.toISOString(),
-        },
-      },
-    );
-    for await (const page of pages) {
-      const items = (page.Items ?? []) as Pick<
-        TransactionItem,
-        'transactionId'
-      >[];
-      ids.push(...items.map((item) => item.transactionId));
-    }
-    const found = await Promise.all(ids.map((id) => this.findById(id)));
-    return found.filter((record) => record !== null);
-  }
-
-  /** Optimistic concurrency: the write applies only if the stock did not change since it was read; otherwise it is read and computed again. */
   private async writeWithStock(
     transaction: Transaction,
-    buildWrites: (product: Product) => WriteItem[],
+    writes: WriteItem[],
   ): Promise<void> {
-    for (let attempt = 1; ; attempt++) {
-      const product = await this.getProduct(transaction.productId);
-      try {
-        await this.client.send(
-          new TransactWriteCommand({ TransactItems: buildWrites(product) }),
-        );
-        return;
-      } catch (error) {
-        if (!(error instanceof TransactionCanceledException)) {
-          throw error;
-        }
-        const codes = (error.CancellationReasons ?? []).map(
-          (reason) => reason.Code,
-        );
-        if (codes[TRANSACTION_WRITE] === 'ConditionalCheckFailed') {
-          throw await this.notPendingError(transaction.id);
-        }
-        const isStockConflict = RETRYABLE_PRODUCT_CODES.includes(
-          codes[PRODUCT_WRITE] ?? '',
-        );
-        if (!isStockConflict || attempt === MAX_STOCK_WRITE_ATTEMPTS) {
-          throw error;
-        }
-      }
+    try {
+      await this.client.send(
+        new TransactWriteCommand({
+          TransactItems: [this.stockUpdate(transaction), ...writes],
+        }),
+      );
+    } catch (error) {
+      throw await this.toDomainError(error, transaction);
     }
   }
 
-  private stockUpdate(before: Product, after: Product): WriteItem {
+  /** The condition keeps both counters from going below zero, so two purchases never take the same unit. */
+  private stockUpdate(transaction: Transaction): WriteItem {
+    const { available, reserved } = transaction.stockChange();
     return {
       Update: {
         TableName: this.tables.products,
-        Key: { productId: before.id },
+        Key: { productId: transaction.productId },
         UpdateExpression:
-          'SET availableStock = :available, reservedStock = :reserved, updatedAt = :updatedAt',
+          'SET availableStock = availableStock + :available, reservedStock = reservedStock + :reserved, updatedAt = :updatedAt',
         ConditionExpression:
-          'availableStock = :readAvailable AND reservedStock = :readReserved',
+          'availableStock >= :minAvailable AND reservedStock >= :minReserved',
         ExpressionAttributeValues: {
-          ':available': after.availableStock,
-          ':reserved': after.reservedStock,
-          ':updatedAt': after.updatedAt.toISOString(),
-          ':readAvailable': before.availableStock,
-          ':readReserved': before.reservedStock,
+          ':available': available,
+          ':reserved': reserved,
+          ':updatedAt': transaction.updatedAt.toISOString(),
+          ':minAvailable': Math.max(0, -available),
+          ':minReserved': Math.max(0, -reserved),
         },
       },
     };
   }
 
-  private async getProduct(id: string): Promise<Product> {
-    const { Item } = await this.client.send(
-      new GetCommand({
-        TableName: this.tables.products,
-        Key: { productId: id },
-      }),
-    );
-    if (!Item) {
-      throw new ProductNotFoundError(id);
+  private async toDomainError(
+    error: unknown,
+    transaction: Transaction,
+  ): Promise<unknown> {
+    if (!(error instanceof TransactionCanceledException)) {
+      return error;
     }
-    return toProduct(Item as ProductItem);
+    const codes = (error.CancellationReasons ?? []).map(
+      (reason) => reason.Code,
+    );
+    if (codes[TRANSACTION_WRITE] === CONDITION_FAILED) {
+      return this.notPendingError(transaction.id);
+    }
+    if (
+      codes[PRODUCT_WRITE] === CONDITION_FAILED &&
+      transaction.status === TransactionStatus.PENDING
+    ) {
+      return new InsufficientStockError(
+        transaction.productId,
+        transaction.quantity,
+      );
+    }
+    return error;
   }
 
   private async notPendingError(id: string): Promise<Error> {

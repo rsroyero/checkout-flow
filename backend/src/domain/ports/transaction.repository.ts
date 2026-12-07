@@ -19,5 +19,4 @@ export interface TransactionRepository {
   savePayment(transaction: Transaction): Promise<void>;
 
   findById(id: string): Promise<TransactionWithDelivery | null>;
-  findExpiredPending(now: Date): Promise<TransactionWithDelivery[]>;
 }

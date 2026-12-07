@@ -46,11 +46,11 @@ classDiagram
 
 ## Tablas
 
-| Tabla | Partition key | Sort key | Índice secundario |
-|---|---|---|---|
-| `products` | `productId` | | |
-| `customers` | `email` | | |
-| `transactions` | `transactionId` | `recordType` (`TRANSACTION` / `DELIVERY`) | `pending-expiration-index` (`pendingStatus` / `expiresAt`) |
+| Tabla | Partition key | Sort key |
+|---|---|---|
+| `products` | `productId` | |
+| `customers` | `email` | |
+| `transactions` | `transactionId` | `recordType` (`TRANSACTION` / `DELIVERY`) |
 
 La entrega se guarda en `transactions`, en la misma partición que su transacción.
 
@@ -65,7 +65,6 @@ La entrega se guarda en `transactions`, en la misma partición que su transacci�
 | Obtener una transacción con su entrega | `Query` en `transactions` por `transactionId` |
 | Guardar el pago mientras sigue pendiente | `PutItem` condicional en `transactions` |
 | Cerrar la transacción con el resultado del pago | `TransactWriteItems` en `transactions` y `products` |
-| Listar transacciones pendientes con la reserva vencida | `Query` en `pending-expiration-index` |
 
 ## Atributos
 
@@ -75,7 +74,7 @@ Todos los ítems llevan `createdAt` y `updatedAt`. Montos en centavos.
 
 **`customers`:** `email`, `customerId`, `fullName`, `phoneNumber`.
 
-**`transactions`, ítem `TRANSACTION`:** `transactionId`, `recordType`, `status` (`PENDING`, `APPROVED`, `DECLINED`, `ERROR`), `pendingStatus`, `expiresAt`, `productId`, `customerId`, `customerEmail`, `quantity`, `unitPriceInCents`, `productAmountInCents`, `baseFeeInCents`, `deliveryFeeInCents`, `totalAmountInCents`, `currency`, `cardBrand`, `cardLastFour`, `gatewayTransactionId`, `statusMessage`.
+**`transactions`, ítem `TRANSACTION`:** `transactionId`, `recordType`, `status` (`PENDING`, `APPROVED`, `DECLINED`, `ERROR`), `productId`, `customerId`, `customerEmail`, `quantity`, `unitPriceInCents`, `productAmountInCents`, `baseFeeInCents`, `deliveryFeeInCents`, `totalAmountInCents`, `currency`, `cardBrand`, `cardLastFour`, `gatewayTransactionId`, `statusMessage`.
 
 **`transactions`, ítem `DELIVERY`:** `transactionId`, `recordType`, `deliveryId`, `addressLine`, `city`, `region`, `postalCode`, `status` (`PENDING`, `ASSIGNED`, `CANCELLED`).
 
@@ -91,7 +90,7 @@ stateDiagram-v2
     [*] --> PENDING: crear transacción (reserva el stock)
     PENDING --> APPROVED: pago aprobado (descuenta la reserva)
     PENDING --> DECLINED: pago rechazado (libera la reserva)
-    PENDING --> ERROR: error en el pago o reserva vencida (libera la reserva)
+    PENDING --> ERROR: error en el pago (libera la reserva)
     APPROVED --> [*]
     DECLINED --> [*]
     ERROR --> [*]
@@ -104,14 +103,14 @@ stateDiagram-v2
 | Antes de la compra | | 10 | 0 | | |
 | 1. El cliente paga | Se apartan: nadie más puede comprarlas | 8 | 2 | `PENDING` | `PENDING` |
 | 2a. Pago aprobado | Se venden: salen de la reserva | 8 | 0 | `APPROVED` | `ASSIGNED` |
-| 2b. Pago rechazado, error o reserva vencida | Se devuelven: otro cliente puede comprarlas | 10 | 0 | `DECLINED` / `ERROR` | `CANCELLED` |
+| 2b. Pago rechazado o con error | Se devuelven: otro cliente puede comprarlas | 10 | 0 | `DECLINED` / `ERROR` | `CANCELLED` |
 
 Reglas:
 
 - Solo se reservan unidades si hay suficientes disponibles.
 - Una transacción solo se cierra (paso 2a o 2b) si sigue en `PENDING`, así las unidades no se descuentan ni se devuelven dos veces.
 - Cada paso actualiza el producto, la transacción y la entrega en un solo `TransactWriteItems`: se aplica todo o nada.
-- La actualización del producto solo se aplica si el stock no cambió desde que se leyó (concurrencia optimista); si cambió, se vuelve a leer y a calcular.
+- La actualización del producto suma el cambio a los contadores con la condición de que ninguno quede negativo: si dos compras piden la última unidad al mismo tiempo, una falla.
 
 ## Datos sensibles
 
