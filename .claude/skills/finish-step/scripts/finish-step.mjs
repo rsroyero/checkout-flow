@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const backend = join(root, 'backend');
+const frontend = join(root, 'frontend');
 const termsFile = join(root, '.claude', 'forbidden-terms.local');
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -85,21 +86,28 @@ const checks = [
         root,
       ),
   },
-  { name: 'Tipos (tsc)', run: () => run('npx tsc --noEmit -p tsconfig.json', backend) },
+  { name: 'Backend: tipos (tsc)', run: () => run('npx tsc --noEmit -p tsconfig.json', backend) },
   {
-    name: 'Lint (sin --fix)',
+    name: 'Backend: lint (sin --fix)',
     run: () => run('npx eslint "{src,apps,libs,test}/**/*.ts"', backend),
   },
-  { name: 'Pruebas y cobertura', run: () => run('npm test', backend) },
-  { name: 'Build', run: () => run('npm run build', backend) },
+  { name: 'Backend: pruebas y cobertura', coverage: true, run: () => run('npm test', backend) },
+  { name: 'Backend: build', run: () => run('npm run build', backend) },
+  {
+    name: 'Frontend: lint y formato (sin --fix)',
+    run: () =>
+      run('npx oxlint && npx prettier --check "src/**/*.{ts,tsx,css}" "test/**/*.cjs"', frontend),
+  },
+  { name: 'Frontend: pruebas y cobertura', coverage: true, run: () => run('npm test', frontend) },
+  { name: 'Frontend: tipos y build', run: () => run('npm run build', frontend) },
   { name: 'Términos prohibidos', run: checkForbiddenTerms },
 ];
 
 let failed = 0;
-let testOutput = '';
+const coverageReports = [];
 for (const check of checks) {
   const result = check.run();
-  if (check.name === 'Pruebas y cobertura') testOutput = result.output;
+  if (check.coverage) coverageReports.push({ name: check.name, output: result.output });
   console.log(`${result.ok ? '✔' : '✘'} ${check.name}`);
   if (!result.ok) {
     failed++;
@@ -108,13 +116,16 @@ for (const check of checks) {
   }
 }
 
-const coverage = testOutput.match(
-  /Statements\s*:\s*([\d.]+)%[\s\S]*?Branches\s*:\s*([\d.]+)%[\s\S]*?Functions\s*:\s*([\d.]+)%[\s\S]*?Lines\s*:\s*([\d.]+)%/,
-);
-if (coverage) {
+console.log('');
+for (const report of coverageReports) {
+  const coverage = report.output.match(
+    /Statements\s*:\s*([\d.]+)%[\s\S]*?Branches\s*:\s*([\d.]+)%[\s\S]*?Functions\s*:\s*([\d.]+)%[\s\S]*?Lines\s*:\s*([\d.]+)%/,
+  );
+  if (!coverage) continue;
   const [, statements, branches, functions, lines] = coverage;
+  const area = report.name.split(':')[0];
   console.log(
-    `\nCobertura: sentencias ${statements}% · ramas ${branches}% · funciones ${functions}% · líneas ${lines}%`,
+    `Cobertura ${area}: sentencias ${statements}% · ramas ${branches}% · funciones ${functions}% · líneas ${lines}%`,
   );
 }
 

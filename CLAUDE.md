@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando con tarjeta de crédito. Hoy solo existe el backend (`backend/`, NestJS 11 + TypeScript) y la documentación (`docs/`, en español).
+Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando con tarjeta de crédito. Contiene el backend (`backend/`, NestJS 11 + TypeScript), el frontend (`frontend/`, React 19 + TypeScript 7 + Vite) y la documentación (`docs/`, en español).
 
 ## Comandos (desde `backend/`)
 
@@ -17,6 +17,19 @@ npm run test:e2e                      # pruebas e2e: test/**/*.e2e-spec.ts (conf
 npx jest src/ruta/archivo.spec.ts     # una sola prueba por archivo (sin cobertura)
 npx jest -t "nombre del test"         # una sola prueba por nombre
 ```
+
+## Comandos (desde `frontend/`)
+
+```bash
+npm run dev                           # servidor de desarrollo en http://localhost:5173
+npm run build                         # tsc -b (tipos) + vite build a dist/
+npm run lint                          # oxlint
+npm run format                        # Prettier
+npm test                              # Jest + Testing Library (jsdom) con cobertura; falla si baja de 90 %
+npx jest src/ruta/archivo.spec.tsx    # una sola prueba por archivo
+```
+
+Las pruebas del frontend usan `@swc/jest` y no `ts-jest`, porque TypeScript 7 (compilador nativo) no ofrece la API que ts-jest necesita. CSS e imágenes se reemplazan en las pruebas por `test/asset-stub.cjs`.
 
 Verificador de arquitectura (desde la raíz del repo):
 

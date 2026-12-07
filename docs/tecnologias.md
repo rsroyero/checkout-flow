@@ -14,17 +14,30 @@
 
 **¿Por qué NestJS 11 y no 12?** NestJS 12 solo funciona con ESM y usa Vitest por defecto. Las pruebas del proyecto se escriben con Jest, que funciona de forma estable con proyectos CommonJS como los de NestJS 11.
 
+## Frontend
+
+| Tecnología | Versión | Uso |
+|---|---|---|
+| [React](https://react.dev/) | 19 | Interfaz de usuario (SPA) |
+| [TypeScript](https://www.typescriptlang.org/) | 7 | Tipado estático, con modo estricto (`"strict": true`) |
+| [Vite](https://vite.dev/) | 8 | Servidor de desarrollo y compilación |
+
 ## Pruebas
 
 | Tecnología | Versión | Uso |
 |---|---|---|
 | [Jest](https://jestjs.io/) | 30 | Pruebas unitarias y cobertura |
-| [ts-jest](https://kulshekhar.github.io/ts-jest/) | 29 | Ejecuta las pruebas escritas en TypeScript |
-| [Supertest](https://github.com/ladjs/supertest) | 7 | Pruebas end-to-end de los endpoints HTTP |
+| [ts-jest](https://kulshekhar.github.io/ts-jest/) | 29 | Backend: ejecuta las pruebas escritas en TypeScript |
+| [Supertest](https://github.com/ladjs/supertest) | 7 | Backend: pruebas end-to-end de los endpoints HTTP |
+| [@swc/jest](https://swc.rs/docs/usage/jest) | 0.2 | Frontend: ejecuta las pruebas escritas en TypeScript y JSX |
+| [Testing Library](https://testing-library.com/) | 16 | Frontend: pruebas de componentes como los usa la persona, en un DOM simulado (jsdom) |
+
+**¿Por qué @swc/jest en el frontend?** El frontend usa TypeScript 7, el compilador nativo, que no ofrece la API de JavaScript que necesita ts-jest. SWC transforma el código sin depender de TypeScript.
 
 ## Calidad de código
 
 | Tecnología | Versión | Uso |
 |---|---|---|
-| [ESLint](https://eslint.org/) | 9 | Análisis estático (con reglas de `typescript-eslint`) |
+| [ESLint](https://eslint.org/) | 9 | Backend: análisis estático (con reglas de `typescript-eslint`) |
+| [oxlint](https://oxc.rs/) | 1 | Frontend: análisis estático, con reglas de React y TypeScript |
 | [Prettier](https://prettier.io/) | 3 | Formato de código consistente |
