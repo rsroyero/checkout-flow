@@ -85,7 +85,7 @@ describe('GetTransactionUseCase', () => {
 
     it('returns a closed transaction without asking the provider', async () => {
       const stored = {
-        transaction: charged.approve('gw-123', createdAt),
+        transaction: charged.approve(createdAt),
         delivery: delivery.assign(createdAt),
       };
       findById.mockResolvedValue(stored);

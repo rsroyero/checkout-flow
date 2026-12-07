@@ -86,35 +86,20 @@ export class Transaction {
     );
   }
 
-  approve(gatewayTransactionId: string, now: Date = new Date()): Transaction {
+  approve(now: Date = new Date()): Transaction {
+    return this.withChanges({ status: TransactionStatus.APPROVED }, now);
+  }
+
+  decline(statusMessage: string, now: Date = new Date()): Transaction {
     return this.withChanges(
-      { status: TransactionStatus.APPROVED, gatewayTransactionId },
+      { status: TransactionStatus.DECLINED, statusMessage },
       now,
     );
   }
 
-  decline(
-    gatewayTransactionId: string,
-    statusMessage: string,
-    now: Date = new Date(),
-  ): Transaction {
+  fail(statusMessage: string, now: Date = new Date()): Transaction {
     return this.withChanges(
-      {
-        status: TransactionStatus.DECLINED,
-        gatewayTransactionId,
-        statusMessage,
-      },
-      now,
-    );
-  }
-
-  fail(
-    statusMessage: string,
-    gatewayTransactionId?: string,
-    now: Date = new Date(),
-  ): Transaction {
-    return this.withChanges(
-      { status: TransactionStatus.ERROR, gatewayTransactionId, statusMessage },
+      { status: TransactionStatus.ERROR, statusMessage },
       now,
     );
   }

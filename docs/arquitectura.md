@@ -68,12 +68,10 @@ Las entidades son inmutables: un método que cambia el estado devuelve una entid
 
 | Método | Regla | Error |
 |---|---|---|
-| `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas | `InsufficientStockError` si no hay suficientes disponibles |
-| `Product.confirmReservation(quantity)` | Pago aprobado: las unidades reservadas se venden | `InsufficientReservedStockError` si no hay suficientes reservadas |
-| `Product.releaseReservation(quantity)` | Pago fallido o reserva vencida: las unidades vuelven a estar disponibles | `InsufficientReservedStockError` si no hay suficientes reservadas |
+| `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas. Confirmar o liberar la reserva lo hace el repositorio al cerrar la transacción | `InsufficientStockError` si no hay suficientes disponibles; `InvalidQuantityError` si la cantidad no es un entero positivo |
 | `Transaction.create(...)` | Crea la transacción en `PENDING`, copia el precio del producto y calcula el total (precio × cantidad + tarifa base + envío) y el vencimiento de la reserva | |
 | `Transaction.attachPayment(...)` | Guarda el id del cobro en la pasarela y los datos de la tarjeta (franquicia y últimos 4); sigue en `PENDING` | `TransactionNotPendingError` si ya no está en `PENDING` |
-| `Transaction.approve(...)` | Pago aprobado: pasa a `APPROVED` | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Transaction.approve()` | Pago aprobado: pasa a `APPROVED`, con el cobro ya guardado por `attachPayment` | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Transaction.decline(...)` | Pago rechazado: pasa a `DECLINED` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Transaction.fail(...)` | Error en el pago o reserva vencida: pasa a `ERROR` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Delivery.create(...)` | Crea la entrega en `PENDING` | |

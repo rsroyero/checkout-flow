@@ -12,7 +12,10 @@ import {
   TransactionRepository,
   TransactionWithDelivery,
 } from '../../domain/ports/transaction.repository';
-import { applyPaymentResult, settleDelivery } from '../payment/payment-result';
+import {
+  applyPaymentResult,
+  closeTransaction,
+} from '../payment/payment-result';
 
 export const PAYMENT_PROVIDER_UNAVAILABLE_MESSAGE =
   'Payment provider unavailable';
@@ -128,8 +131,6 @@ export class CreateTransactionUseCase {
       await this.transactionRepository.savePayment(transaction);
       return { transaction, delivery };
     }
-    const closedDelivery = settleDelivery(transaction, delivery);
-    await this.transactionRepository.close(transaction, closedDelivery);
-    return { transaction, delivery: closedDelivery };
+    return closeTransaction(this.transactionRepository, transaction, delivery);
   }
 }

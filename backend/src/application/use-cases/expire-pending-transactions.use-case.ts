@@ -5,7 +5,10 @@ import {
   TransactionRepository,
   TransactionWithDelivery,
 } from '../../domain/ports/transaction.repository';
-import { applyPaymentResult, settleDelivery } from '../payment/payment-result';
+import {
+  applyPaymentResult,
+  closeTransaction,
+} from '../payment/payment-result';
 
 export const RESERVATION_EXPIRED_MESSAGE = 'Reservation expired';
 
@@ -44,9 +47,7 @@ export class ExpirePendingTransactionsUseCase {
     if (resolved.status === TransactionStatus.PENDING) {
       return null;
     }
-    const settledDelivery = settleDelivery(resolved, delivery);
-    await this.transactionRepository.close(resolved, settledDelivery);
-    return { transaction: resolved, delivery: settledDelivery };
+    return closeTransaction(this.transactionRepository, resolved, delivery);
   }
 
   private async resolve(transaction: Transaction): Promise<Transaction> {

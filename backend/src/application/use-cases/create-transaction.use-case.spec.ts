@@ -80,11 +80,12 @@ class InMemoryTransactionRepository implements TransactionRepository {
   close(transaction: Transaction, delivery: Delivery): Promise<void> {
     const stored = this.pending(transaction.id);
     const product = this.productRepository.get(transaction.productId);
+    const { quantity } = transaction;
     this.productRepository.products.set(
       product.id,
       transaction.status === TransactionStatus.APPROVED
-        ? product.confirmReservation(transaction.quantity)
-        : product.releaseReservation(transaction.quantity),
+        ? adjustStock(product, 0, -quantity)
+        : adjustStock(product, quantity, -quantity),
     );
     this.records.set(stored.transaction.id, { transaction, delivery });
     return Promise.resolve();
@@ -126,6 +127,24 @@ class SequentialIdGenerator implements IdGenerator {
 }
 
 const createdAt = new Date('2026-12-06T15:00:00Z');
+
+const adjustStock = (
+  product: Product,
+  availableChange: number,
+  reservedChange: number,
+): Product =>
+  new Product(
+    product.id,
+    product.name,
+    product.description,
+    product.imageUrl,
+    product.priceInCents,
+    product.currency,
+    product.availableStock + availableChange,
+    product.reservedStock + reservedChange,
+    product.createdAt,
+    product.updatedAt,
+  );
 const PRICE = 1_200_000;
 const BASE_FEE = 300_000;
 const DELIVERY_FEE = 1_000_000;

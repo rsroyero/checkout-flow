@@ -7,7 +7,10 @@ import {
   TransactionRepository,
   TransactionWithDelivery,
 } from '../../domain/ports/transaction.repository';
-import { applyPaymentResult, settleDelivery } from '../payment/payment-result';
+import {
+  applyPaymentResult,
+  closeTransaction,
+} from '../payment/payment-result';
 
 export class GetTransactionUseCase {
   constructor(
@@ -43,9 +46,10 @@ export class GetTransactionUseCase {
     if (payment.status === TransactionStatus.PENDING) {
       return { transaction, delivery };
     }
-    const settled = applyPaymentResult(transaction, payment);
-    const settledDelivery = settleDelivery(settled, delivery);
-    await this.transactionRepository.close(settled, settledDelivery);
-    return { transaction: settled, delivery: settledDelivery };
+    return closeTransaction(
+      this.transactionRepository,
+      applyPaymentResult(transaction, payment),
+      delivery,
+    );
   }
 }
