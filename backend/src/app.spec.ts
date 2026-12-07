@@ -105,7 +105,7 @@ describe('HTTP API', () => {
       expect(first).toMatchObject({
         id: 'mechanical-keyboard',
         name: 'Teclado mecánico',
-        imageUrl: '/images/products/mechanical-keyboard.webp',
+        imageUrl: '/images/products/mechanical-keyboard.svg',
         priceInCents: 18_990_000,
         currency: 'COP',
         availableStock: 10,

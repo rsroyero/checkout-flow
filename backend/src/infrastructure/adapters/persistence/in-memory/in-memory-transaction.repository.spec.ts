@@ -15,7 +15,7 @@ const product = new Product(
   'p-001',
   'Teclado mecánico',
   'Teclado con switches rojos',
-  '/images/products/p-001.webp',
+  '/images/products/p-001.svg',
   1_200_000,
   'COP',
   10,

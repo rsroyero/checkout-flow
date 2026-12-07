@@ -13,6 +13,10 @@ Aplicación web (SPA) del flujo de checkout, construida con [React](https://reac
 npm install
 ```
 
+## Configuración
+
+Copia `.env.example` a `.env` y completa la URL del backend, la URL de la pasarela de pagos y su llave **pública** (la privada solo vive en el backend). `.env` está ignorado por git.
+
 ## Ejecución
 
 ```bash
@@ -30,7 +34,7 @@ npm run test:watch   # pruebas unitarias en modo observación, sin cobertura
 
 `npm test` muestra cada prueba, la tabla de cobertura por archivo y un resumen. **Falla si la cobertura global baja de 90 %** en sentencias, ramas, funciones o líneas. El reporte HTML queda en `coverage/lcov-report/index.html`.
 
-`main.tsx` no cuenta en la cobertura, porque solo monta la aplicación.
+`main.tsx` (solo monta la aplicación) y `src/test-utils/` (datos de prueba) no cuentan en la cobertura. Las pruebas de los clientes HTTP corren en el entorno `node` de Jest, que trae `fetch` y `Response`.
 
 ## Calidad de código
 
@@ -47,16 +51,16 @@ Flux con Redux Toolkit, organizada por funcionalidades. El detalle está en [doc
 
 ```
 frontend/
-├── public/                 Archivos estáticos servidos tal cual
+├── public/                 Favicon e ilustraciones SVG de los productos
 ├── src/
-│   ├── app/                Store de Redux (store.ts) y hooks tipados (hooks.ts)
-│   ├── features/           Una carpeta por funcionalidad: slice, componentes y pruebas
-│   ├── services/           Clientes del backend y de la pasarela de pagos
-│   ├── shared/             Componentes y funciones reutilizables
-│   ├── assets/             Imágenes del ejemplo de Vite
-│   ├── App.tsx             Componente de ejemplo generado por Vite
-│   ├── App.spec.tsx        Prueba unitaria de ejemplo
-│   ├── main.tsx            Punto de entrada: crea el store y monta la aplicación en #root
+│   ├── app/                Store, hooks tipados y persistencia del checkout en localStorage
+│   ├── features/catalog/   Catálogo de productos
+│   ├── features/checkout/  Modal de pago, resumen y resultado
+│   ├── services/           Cliente del backend, tokenización de la tarjeta y almacenamiento
+│   ├── shared/             Utilidades de tarjeta y dinero, componentes visuales
+│   ├── test-utils/         Datos y servicios falsos para las pruebas
+│   ├── App.tsx             Elige la pantalla según el paso del checkout
+│   ├── main.tsx            Punto de entrada: crea servicios y store, y restaura el progreso
 │   └── setup-tests.ts      Configuración de las pruebas (matchers de jest-dom)
 ├── test/
 │   └── asset-stub.cjs      Reemplaza CSS e imágenes al ejecutar las pruebas

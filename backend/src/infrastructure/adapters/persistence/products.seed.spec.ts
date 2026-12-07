@@ -10,7 +10,7 @@ describe('seedProducts', () => {
       expect(product.reservedStock).toBe(0);
       expect(product.priceInCents).toBeGreaterThan(0);
       expect(product.currency).toBe('COP');
-      expect(product.imageUrl).toBe(`/images/products/${product.id}.webp`);
+      expect(product.imageUrl).toBe(`/images/products/${product.id}.svg`);
     }
   });
 

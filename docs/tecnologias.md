@@ -35,6 +35,7 @@
 | [Redux Toolkit](https://redux-toolkit.js.org/) | 2 | Estado global con la arquitectura Flux (con `react-redux` 9) |
 | [TypeScript](https://www.typescriptlang.org/) | 7 | Tipado estático, con modo estricto (`"strict": true`) |
 | [Vite](https://vite.dev/) | 8 | Servidor de desarrollo y compilación |
+| [IBM Plex Sans](https://fontsource.org/fonts/ibm-plex-sans) | 5 | Tipografía, empaquetada con `@fontsource-variable` (sin depender de una CDN) |
 
 ## Pruebas
 
@@ -44,7 +45,7 @@
 | [ts-jest](https://kulshekhar.github.io/ts-jest/) | 29 | Backend: ejecuta las pruebas escritas en TypeScript |
 | [Supertest](https://github.com/ladjs/supertest) | 7 | Backend: pruebas end-to-end de los endpoints HTTP |
 | [@swc/jest](https://swc.rs/docs/usage/jest) | 0.2 | Frontend: ejecuta las pruebas escritas en TypeScript y JSX |
-| [Testing Library](https://testing-library.com/) | 16 | Frontend: pruebas de componentes como los usa la persona, en un DOM simulado (jsdom) |
+| [Testing Library](https://testing-library.com/) | 16 | Frontend: pruebas de componentes como los usa la persona, en un DOM simulado (jsdom), con `user-event` para clics y escritura |
 
 **¿Por qué @swc/jest en el frontend?** El frontend usa TypeScript 7, el compilador nativo, que no ofrece la API de JavaScript que necesita ts-jest. SWC transforma el código sin depender de TypeScript.
 
