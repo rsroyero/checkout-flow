@@ -154,7 +154,7 @@ Qué cubre cada proyecto y qué queda fuera de la cobertura, en [backend/README.
 ## Seguridad
 
 - Los datos de la tarjeta nunca llegan al backend: el navegador los envía a la pasarela de pagos, que devuelve un token de un solo uso. Las tablas solo guardan la franquicia y los últimos 4 dígitos.
-- HTTPS en el frontend (CloudFront redirige HTTP a HTTPS) y en la API. Encabezados de seguridad con helmet en la API y con CloudFront en el frontend.
+- HTTPS en el frontend (CloudFront redirige HTTP a HTTPS) y en la API. Encabezados de seguridad con helmet en la API y con CloudFront en el frontend, incluida una Content-Security-Policy que solo permite recursos propios y conexiones a la API y a la pasarela.
 - CORS limitado al dominio del frontend; validación de todas las entradas; los montos los calcula el backend.
 - Las llaves de la pasarela viven en `.env` (ignorado por git) y llegan a AWS como parámetros `NoEcho`; la Lambda solo tiene permisos sobre sus tablas.
 

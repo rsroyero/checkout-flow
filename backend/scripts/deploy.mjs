@@ -40,6 +40,7 @@ const required = (name) => {
   if (!value) throw new Error(`Missing ${name} in backend/.env`);
   return value;
 };
+const gatewayUrl = required('PAYMENT_GATEWAY_BASE_URL').replace(/\/+$/, '');
 
 console.log('1/7 Compilando');
 npm(['run', 'build']);
@@ -81,7 +82,7 @@ aws([
   '--capabilities', 'CAPABILITY_IAM', 'CAPABILITY_AUTO_EXPAND',
   '--no-fail-on-empty-changeset',
   '--parameter-overrides',
-  `PaymentGatewayBaseUrl=${required('PAYMENT_GATEWAY_BASE_URL')}`,
+  `PaymentGatewayBaseUrl=${gatewayUrl}`,
   `PaymentGatewayPublicKey=${required('PAYMENT_GATEWAY_PUBLIC_KEY')}`,
   `PaymentGatewayPrivateKey=${required('PAYMENT_GATEWAY_PRIVATE_KEY')}`,
   `PaymentGatewayIntegritySecret=${required('PAYMENT_GATEWAY_INTEGRITY_SECRET')}`,
@@ -116,7 +117,7 @@ npm(['run', 'build'], {
   cwd: frontend,
   env: {
     VITE_API_URL: outputs.ApiUrl,
-    VITE_PAYMENT_GATEWAY_URL: required('PAYMENT_GATEWAY_BASE_URL'),
+    VITE_PAYMENT_GATEWAY_URL: gatewayUrl,
     VITE_PAYMENT_GATEWAY_PUBLIC_KEY: required('PAYMENT_GATEWAY_PUBLIC_KEY'),
   },
 });

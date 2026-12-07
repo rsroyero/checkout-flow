@@ -52,7 +52,7 @@ Despliega toda la aplicación (backend y frontend). Requiere el AWS CLI con cred
 
 Las llaves de la pasarela se leen de `.env` y llegan a CloudFormation como parámetros `NoEcho`: no se versionan ni se muestran en la consola de CloudFormation. La función corre con `NODE_ENV=production` y `PERSISTENCE=dynamodb`, y su rol solo puede leer y escribir sus 3 tablas. Su `CORS_ORIGIN` es el dominio de CloudFront, que el stack conoce, así que en AWS no se toma de `.env`.
 
-El bucket del frontend no es público: solo CloudFront lo lee (Origin Access Control). CloudFront redirige HTTP a HTTPS y agrega encabezados de seguridad (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+El bucket del frontend no es público: solo CloudFront lo lee (Origin Access Control). CloudFront redirige HTTP a HTTPS y agrega encabezados de seguridad: `Content-Security-Policy`, HSTS, `X-Content-Type-Options`, `X-Frame-Options` y `Referrer-Policy`. La CSP solo permite recursos del propio dominio y conexiones a la API y a la pasarela; la URL de la pasarela llega como parámetro desde `.env`.
 
 ## Pruebas
 

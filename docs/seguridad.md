@@ -16,7 +16,7 @@ Lineamientos de seguridad del proyecto, basados en PCI DSS v4.0.1 y OWASP Top 10
 | 3.3.1 | No guardar datos sensibles de autenticación después de autorizar | El CVC no se guarda en ningún lugar |
 | 3.4.1 | Enmascarar el número de la tarjeta | Solo se guardan la franquicia y los últimos 4 dígitos |
 | 4.2.1 | Cifrado fuerte en tránsito | HTTPS en el frontend (CloudFront) y en la API (API Gateway) |
-| 6.4.3 | Inventario, autorización e integridad de los scripts de la página de pago | Sin scripts de terceros: el código y la tipografía se empaquetan con la aplicación |
+| 6.4.3 | Inventario, autorización e integridad de los scripts de la página de pago | Sin scripts de terceros: el código y la tipografía se empaquetan con la aplicación, y la Content-Security-Policy solo permite scripts del propio dominio |
 | 11.6.1 | Detectar cambios no autorizados en la página de pago | El frontend solo se publica con el script de despliegue, en un bucket privado que solo lee CloudFront |
 | 7 y 8 | Mínimo privilegio | La Lambda solo tiene permisos sobre sus tablas |
 | 10 | Registro de eventos | Los logs no incluyen datos de la tarjeta, tokens ni llaves |
@@ -26,7 +26,7 @@ Lineamientos de seguridad del proyecto, basados en PCI DSS v4.0.1 y OWASP Top 10
 | Categoría | Aplicación |
 |---|---|
 | A01 Control de acceso roto | Ids de transacción en formato UUID; las respuestas devuelven solo los datos necesarios |
-| A02 Configuración de seguridad incorrecta | Encabezados de seguridad: helmet en la API (CSP, HSTS, `X-Content-Type-Options`) y CloudFront en el frontend (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`); CORS limitado al dominio del frontend y errores sin detalles internos |
+| A02 Configuración de seguridad incorrecta | Encabezados de seguridad: helmet en la API (CSP, HSTS, `X-Content-Type-Options`) y CloudFront en el frontend (CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`); CORS limitado al dominio del frontend y errores sin detalles internos |
 | A03 Fallas en la cadena de suministro de software | Dependencias fijadas con `package-lock.json` y revisadas con `npm audit` |
 | A04 Fallas criptográficas | HTTPS en todo; las llaves de la pasarela de pagos viven en variables de entorno, nunca en el código; el frontend solo usa la llave pública |
 | A05 Inyección | Validación de todas las entradas con DTOs; expresiones de DynamoDB con valores como parámetros, sin concatenar texto |
