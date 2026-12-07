@@ -1,5 +1,4 @@
 import { Delivery } from '../../../../domain/entities/delivery';
-import { Product } from '../../../../domain/entities/product';
 import { Transaction } from '../../../../domain/entities/transaction';
 import { TransactionStatus } from '../../../../domain/enums/transaction-status';
 import { TransactionNotFoundError } from '../../../../domain/errors/transaction-not-found.error';
@@ -26,16 +25,8 @@ export class InMemoryTransactionRepository implements TransactionRepository {
   close(transaction: Transaction, delivery: Delivery): Promise<void> {
     return runAsync(() => {
       this.getPending(transaction.id);
-      const { quantity } = transaction;
       const product = this.productRepository.get(transaction.productId);
-      const isSold = transaction.status === TransactionStatus.APPROVED;
-      this.productRepository.replace(
-        withStock(
-          product,
-          isSold ? product.availableStock : product.availableStock + quantity,
-          product.reservedStock - quantity,
-        ),
-      );
+      this.productRepository.replace(product.closeReservation(transaction));
       this.records.set(transaction.id, { transaction, delivery });
     });
   }
@@ -75,21 +66,3 @@ export class InMemoryTransactionRepository implements TransactionRepository {
 
 const runAsync = (operation: () => void): Promise<void> =>
   Promise.resolve().then(operation);
-
-const withStock = (
-  product: Product,
-  availableStock: number,
-  reservedStock: number,
-): Product =>
-  new Product(
-    product.id,
-    product.name,
-    product.description,
-    product.imageUrl,
-    product.priceInCents,
-    product.currency,
-    availableStock,
-    reservedStock,
-    product.createdAt,
-    new Date(),
-  );

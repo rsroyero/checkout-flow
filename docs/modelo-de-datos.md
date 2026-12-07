@@ -60,10 +60,11 @@ La entrega se guarda en `transactions`, en la misma partición que su transacci�
 |---|---|
 | Listar productos | `Scan` en `products` |
 | Obtener un producto | `GetItem` en `products` |
-| Crear o actualizar un cliente | `UpdateItem` en `customers` |
+| Crear o actualizar un cliente | `PutItem` en `customers` |
 | Crear la transacción, reservar el stock y registrar la entrega | `TransactWriteItems` en `products` y `transactions` |
 | Obtener una transacción con su entrega | `Query` en `transactions` por `transactionId` |
-| Registrar el resultado del pago | `TransactWriteItems` en `transactions` y `products` |
+| Guardar el pago mientras sigue pendiente | `PutItem` condicional en `transactions` |
+| Cerrar la transacción con el resultado del pago | `TransactWriteItems` en `transactions` y `products` |
 | Listar transacciones pendientes con la reserva vencida | `Query` en `pending-expiration-index` |
 
 ## Atributos
@@ -110,6 +111,7 @@ Reglas:
 - Solo se reservan unidades si hay suficientes disponibles.
 - Una transacción solo se cierra (paso 2a o 2b) si sigue en `PENDING`, así las unidades no se descuentan ni se devuelven dos veces.
 - Cada paso actualiza el producto, la transacción y la entrega en un solo `TransactWriteItems`: se aplica todo o nada.
+- La actualización del producto solo se aplica si el stock no cambió desde que se leyó (concurrencia optimista); si cambió, se vuelve a leer y a calcular.
 
 ## Datos sensibles
 

@@ -9,7 +9,7 @@ import {
   PaymentGateway,
   PaymentResult,
 } from './domain/ports/payment-gateway';
-import { APP_CONFIG, AppConfig } from './infrastructure/config/app-config';
+import { AppConfig } from './infrastructure/config/app-config';
 import { PaymentGatewayRequestError } from './infrastructure/adapters/payment-gateway/payment-gateway-request.error';
 import { configureApp } from './infrastructure/adapters/http/configure-app';
 
@@ -25,6 +25,7 @@ const bodyOf = <T>(response: { body: unknown }): T => response.body as T;
 const config: AppConfig = {
   port: 0,
   corsOrigin: 'http://localhost:5173',
+  persistence: { type: 'memory' },
   checkout: {
     baseFeeInCents: 300_000,
     deliveryFeeInCents: 1_000_000,
@@ -82,9 +83,9 @@ describe('HTTP API', () => {
   beforeEach(async () => {
     createPayment.mockReset();
     findPayment.mockReset();
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(APP_CONFIG)
-      .useValue(config)
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule.register(config)],
+    })
       .overrideProvider(PAYMENT_GATEWAY)
       .useValue({ createPayment, findPayment })
       .compile();

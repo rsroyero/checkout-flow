@@ -1,7 +1,10 @@
 import { DomainError } from '../errors/domain-error';
+import { InsufficientReservedStockError } from '../errors/insufficient-reserved-stock.error';
 import { InsufficientStockError } from '../errors/insufficient-stock.error';
 import { InvalidQuantityError } from '../errors/invalid-quantity.error';
+import { Customer } from './customer';
 import { Product } from './product';
+import { Transaction } from './transaction';
 
 const createdAt = new Date('2026-12-01T10:00:00Z');
 const now = new Date('2026-12-06T15:00:00Z');
@@ -18,6 +21,18 @@ const buildProduct = (availableStock: number, reservedStock: number) =>
     reservedStock,
     createdAt,
     createdAt,
+  );
+
+const pendingPurchase = (quantity: number): Transaction =>
+  Transaction.create(
+    't-001',
+    buildProduct(10, 0),
+    Customer.create('c-001', 'ana@example.com', 'Ana Gómez', '3001234567', now),
+    quantity,
+    300000,
+    1000000,
+    15,
+    now,
   );
 
 describe('Product', () => {
@@ -40,6 +55,46 @@ describe('Product', () => {
       expect(() => buildProduct(1, 3).reserve(2, now)).toThrow(
         new InsufficientStockError('p-001', 2, 1),
       );
+    });
+  });
+
+  describe('closeReservation', () => {
+    it('sells the reserved units when the transaction was approved', () => {
+      const product = buildProduct(8, 2).closeReservation(
+        pendingPurchase(2).approve(now),
+        now,
+      );
+
+      expect(product.availableStock).toBe(8);
+      expect(product.reservedStock).toBe(0);
+      expect(product.updatedAt).toBe(now);
+    });
+
+    it.each(
+      Object.entries({
+        DECLINED: pendingPurchase(2).decline('Fondos insuficientes', now),
+        ERROR: pendingPurchase(2).fail('Reserva vencida', now),
+      }),
+    )('returns the units to the available stock when %s', (_, transaction) => {
+      const product = buildProduct(8, 3).closeReservation(transaction, now);
+
+      expect(product.availableStock).toBe(10);
+      expect(product.reservedStock).toBe(1);
+    });
+
+    it('fails when fewer units are reserved than the transaction holds', () => {
+      expect(() =>
+        buildProduct(8, 1).closeReservation(pendingPurchase(2).approve(now)),
+      ).toThrow(new InsufficientReservedStockError('p-001', 2, 1));
+    });
+
+    it('uses the current date when no date is given', () => {
+      const before = Date.now();
+      const product = buildProduct(8, 2).closeReservation(
+        pendingPurchase(2).approve(now),
+      );
+
+      expect(product.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
     });
   });
 
