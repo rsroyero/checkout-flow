@@ -12,7 +12,7 @@ Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando
 npm run start:dev                     # servidor con recarga en http://localhost:3000 (PORT)
 npm run build                         # compila a dist/ con nest build
 npm run lint                          # ESLint + Prettier (con --fix)
-npm run deploy                        # despliega en AWS (template.yaml, stack checkout-flow) y carga los productos
+npm run deploy                        # despliega backend y frontend en AWS (template.yaml, stack checkout-flow), carga los productos y publica el frontend en S3 + CloudFront
 npm test                              # pruebas unitarias (src/**/*.spec.ts) con detalle y cobertura; falla si la cobertura global baja de 90 %
 npx jest src/ruta/archivo.spec.ts     # una sola prueba por archivo (sin cobertura)
 npx jest -t "nombre del test"         # una sola prueba por nombre

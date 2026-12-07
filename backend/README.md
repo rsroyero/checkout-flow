@@ -40,15 +40,19 @@ npm run start:prod   # ejecuta la versión compilada
 npm run deploy
 ```
 
-Requiere el AWS CLI con credenciales y región configuradas (`aws configure`). El script `scripts/deploy.mjs`:
+Despliega toda la aplicación (backend y frontend). Requiere el AWS CLI con credenciales y región configuradas (`aws configure`) y las dependencias del frontend instaladas. El script `scripts/deploy.mjs`:
 
 1. Compila y arma el paquete de la función con las dependencias de producción (`.aws-build/`, ignorado por git).
 2. Sube el código a un bucket S3 privado de artefactos (lo crea la primera vez).
-3. Despliega `template.yaml` con CloudFormation (stack `checkout-flow`): las 3 tablas de DynamoDB, la función Lambda (Node.js 22, `src/lambda.ts`) y una API HTTP de API Gateway con HTTPS. Los logs quedan en CloudWatch durante 7 días.
+3. Despliega `template.yaml` con CloudFormation (stack `checkout-flow`): las 3 tablas de DynamoDB, la función Lambda (Node.js 22, `src/lambda.ts`), una API HTTP de API Gateway con HTTPS y, para el frontend, un bucket S3 privado servido por CloudFront. Los logs quedan en CloudWatch durante 7 días.
 4. Carga los productos en DynamoDB (solo los que no existen).
-5. Imprime la URL de la API y de Swagger.
+5. Compila el frontend con la URL de la API desplegada y la URL y llave pública de la pasarela de `.env`.
+6. Lo sube al bucket: los archivos de `assets/` (con hash en el nombre) se guardan en caché un año; `index.html` y el resto se revalidan en cada visita.
+7. Imprime la URL del frontend, de la API y de Swagger.
 
-Las llaves de la pasarela se leen de `.env` y llegan a CloudFormation como parámetros `NoEcho`: no se versionan ni se muestran en la consola de CloudFormation. La función corre con `NODE_ENV=production` y `PERSISTENCE=dynamodb`, y su rol solo puede leer y escribir sus 3 tablas.
+Las llaves de la pasarela se leen de `.env` y llegan a CloudFormation como parámetros `NoEcho`: no se versionan ni se muestran en la consola de CloudFormation. La función corre con `NODE_ENV=production` y `PERSISTENCE=dynamodb`, y su rol solo puede leer y escribir sus 3 tablas. Su `CORS_ORIGIN` es el dominio de CloudFront, que el stack conoce, así que en AWS no se toma de `.env`.
+
+El bucket del frontend no es público: solo CloudFront lo lee (Origin Access Control). CloudFront redirige HTTP a HTTPS y agrega encabezados de seguridad (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 
 ## Pruebas
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Builds the backend, deploys template.yaml with CloudFormation and seeds the products table.
+ * Builds the backend, deploys template.yaml with CloudFormation, seeds the products table
+ * and publishes the frontend built against the deployed API.
  * Usage (from backend/): npm run deploy. Reads the settings from backend/.env.
  */
 import { spawnSync } from 'node:child_process';
@@ -9,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const backend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const frontend = resolve(backend, '..', 'frontend');
 const buildDir = join(backend, '.aws-build');
 const functionDir = join(buildDir, 'function');
 const stackName = 'checkout-flow';
@@ -17,7 +19,7 @@ process.loadEnvFile(join(backend, '.env'));
 
 const run = (command, args, options = {}) => {
   const result = spawnSync(command, args, {
-    cwd: backend,
+    cwd: options.cwd ?? backend,
     stdio: options.capture
       ? ['ignore', 'pipe', options.allowFailure ? 'ignore' : 'inherit']
       : 'inherit',
@@ -30,7 +32,7 @@ const run = (command, args, options = {}) => {
   }
   return { ok: result.status === 0, output: (result.stdout ?? '').trim() };
 };
-const npm = (args, cwd = backend) => run('npm', args, { shell: true, cwd, env: {} });
+const npm = (args, options = {}) => run('npm', args, { shell: true, ...options });
 const aws = (args, options) => run('aws', args, options);
 
 const required = (name) => {
@@ -39,10 +41,10 @@ const required = (name) => {
   return value;
 };
 
-console.log('1/5 Compilando');
+console.log('1/7 Compilando');
 npm(['run', 'build']);
 
-console.log('2/5 Empaquetando la función con las dependencias de producción');
+console.log('2/7 Empaquetando la función con las dependencias de producción');
 rmSync(buildDir, { recursive: true, force: true });
 mkdirSync(functionDir, { recursive: true });
 cpSync(join(backend, 'dist'), join(functionDir, 'dist'), { recursive: true });
@@ -59,7 +61,7 @@ const region = aws(['configure', 'get', 'region'], { capture: true }).output;
 const account = aws(['sts', 'get-caller-identity', '--query', 'Account', '--output', 'text'], { capture: true }).output;
 const bucket = `${stackName}-artifacts-${account}-${region}`;
 
-console.log('3/5 Subiendo el código a S3');
+console.log('3/7 Subiendo el código a S3');
 if (!aws(['s3api', 'head-bucket', '--bucket', bucket], { capture: true, allowFailure: true }).ok) {
   aws(['s3', 'mb', `s3://${bucket}`, '--region', region]);
 }
@@ -70,7 +72,7 @@ aws([
   '--output-template-file', join(buildDir, 'packaged.yaml'),
 ], { capture: true });
 
-console.log('4/5 Desplegando el stack (tablas, función y API)');
+console.log('4/7 Desplegando el stack (tablas, función, API y frontend)');
 aws([
   'cloudformation', 'deploy',
   '--template-file', join(buildDir, 'packaged.yaml'),
@@ -83,7 +85,6 @@ aws([
   `PaymentGatewayPublicKey=${required('PAYMENT_GATEWAY_PUBLIC_KEY')}`,
   `PaymentGatewayPrivateKey=${required('PAYMENT_GATEWAY_PRIVATE_KEY')}`,
   `PaymentGatewayIntegritySecret=${required('PAYMENT_GATEWAY_INTEGRITY_SECRET')}`,
-  `CorsOrigin=${required('CORS_ORIGIN')}`,
   `BaseFeeInCents=${required('BASE_FEE_IN_CENTS')}`,
   `DeliveryFeeInCents=${required('DELIVERY_FEE_IN_CENTS')}`,
   `ReservationMinutes=${required('RESERVATION_MINUTES')}`,
@@ -100,7 +101,7 @@ const outputs = Object.fromEntries(
   ).map(({ OutputKey, OutputValue }) => [OutputKey, OutputValue]),
 );
 
-console.log('5/5 Cargando los productos en DynamoDB');
+console.log('5/7 Cargando los productos en DynamoDB');
 run('node', ['dist/seed.js'], {
   env: {
     AWS_REGION: region,
@@ -111,4 +112,20 @@ run('node', ['dist/seed.js'], {
   },
 });
 
-console.log(`\nAPI: ${outputs.ApiUrl}\nSwagger: ${outputs.ApiUrl}/docs`);
+console.log('6/7 Compilando el frontend contra la API desplegada');
+npm(['run', 'build'], {
+  cwd: frontend,
+  env: {
+    VITE_API_URL: outputs.ApiUrl,
+    VITE_PAYMENT_GATEWAY_URL: required('PAYMENT_GATEWAY_BASE_URL'),
+    VITE_PAYMENT_GATEWAY_PUBLIC_KEY: required('PAYMENT_GATEWAY_PUBLIC_KEY'),
+  },
+});
+
+console.log('7/7 Publicando el frontend en S3');
+const site = `s3://${outputs.FrontendBucket}`;
+const dist = join(frontend, 'dist');
+aws(['s3', 'sync', join(dist, 'assets'), `${site}/assets`, '--delete', '--cache-control', 'public, max-age=31536000, immutable']);
+aws(['s3', 'sync', dist, site, '--delete', '--exclude', 'assets/*', '--cache-control', 'no-cache']);
+
+console.log(`\nFrontend: ${outputs.FrontendUrl}\nAPI: ${outputs.ApiUrl}\nSwagger: ${outputs.ApiUrl}/docs`);
