@@ -36,13 +36,15 @@ Para cada método, cubre:
 ## Casos de uso
 
 - Los puertos se reemplazan por dobles; nunca por los adaptadores reales.
-- Para verificar llamadas y respuestas, usa `jest.Mocked<Puerto>`:
+- Para verificar llamadas y respuestas, crea cada método del puerto como mock independiente y arma el puerto con ellos. Así `expect(findById)` no rompe la regla `unbound-method` del lint, como pasaría con `expect(repository.findById)`:
   ```ts
-  const products: jest.Mocked<ProductRepository> = {
-    findAll: jest.fn(),
-    findById: jest.fn(),
-  };
-  products.findById.mockResolvedValue(product);
+  const findById: jest.MockedFunction<ProductRepository['findById']> = jest.fn();
+  const useCase = new GetProductUseCase({ findAll: jest.fn(), findById });
+
+  beforeEach(() => findById.mockReset());
+
+  findById.mockResolvedValue(product);
+  expect(findById).toHaveBeenCalledWith('p-001');
   ```
 - Cuando la prueba depende del estado guardado (stock que cambia, transacción que se cierra), usa un doble en memoria que implemente la interfaz del puerto con un `Map`.
 - Verifica el resultado, las llamadas a los puertos (`toHaveBeenCalledWith`) y que los errores del dominio se propagan (`rejects.toThrow(new XError(...))`).

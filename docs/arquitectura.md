@@ -94,6 +94,15 @@ En `domain/ports/`: interfaces que el dominio necesita del exterior, cada una co
 
 `create` y `close` guardan la transacción, su entrega y el stock del producto en una sola operación atómica.
 
+## Casos de uso
+
+En `application/use-cases/`, uno por archivo. Son clases sin decoradores que reciben los puertos por constructor y exponen un único método `execute`.
+
+| Caso de uso | Qué hace | Error |
+|---|---|---|
+| `ListProductsUseCase` | Devuelve el catálogo | |
+| `GetProductUseCase` | Devuelve un producto por id | `ProductNotFoundError` si no existe |
+
 ## Errores del dominio
 
 En `domain/errors/`. Extienden `DomainError` y se lanzan desde el dominio; la capa HTTP los traduce a un código de respuesta.
