@@ -1,7 +1,6 @@
 export class Customer {
   constructor(
     readonly id: string,
-    /** Lowercase email; identifies the customer across purchases. */
     readonly email: string,
     readonly fullName: string,
     readonly phoneNumber: string,
@@ -9,7 +8,6 @@ export class Customer {
     readonly updatedAt: Date,
   ) {}
 
-  /** Creates a customer, normalizing the email to lowercase. */
   static create(
     id: string,
     email: string,
@@ -27,12 +25,10 @@ export class Customer {
     );
   }
 
-  /** Normalized form of an email, used to find the customer. */
   static normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
   }
 
-  /** A returning customer may change their name and phone; the email stays. */
   updateContact(
     fullName: string,
     phoneNumber: string,

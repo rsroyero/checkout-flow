@@ -81,6 +81,19 @@ Las entidades son inmutables: un método que cambia el estado devuelve una entid
 
 Los métodos que reciben una cantidad lanzan `InvalidQuantityError` si no es un entero positivo.
 
+## Puertos
+
+En `domain/ports/`: interfaces que el dominio necesita del exterior, cada una con su token de inyección. Reciben y devuelven entidades del dominio; los adaptadores de `infrastructure/` las implementan.
+
+| Puerto (token) | Métodos |
+|---|---|
+| `ProductRepository` (`PRODUCT_REPOSITORY`) | `findAll()`, `findById(id)` |
+| `CustomerRepository` (`CUSTOMER_REPOSITORY`) | `findByEmail(email)`, `save(customer)` |
+| `TransactionRepository` (`TRANSACTION_REPOSITORY`) | `create(transaction, delivery)`, `close(transaction, delivery)`, `findById(id)`, `findExpiredPending(now)` |
+| `PaymentGateway` (`PAYMENT_GATEWAY`) | `createPayment(transaction, cardToken)`, `findPayment(gatewayTransactionId)` |
+
+`create` y `close` guardan la transacción, su entrega y el stock del producto en una sola operación atómica.
+
 ## Errores del dominio
 
 En `domain/errors/`. Extienden `DomainError` y se lanzan desde el dominio; la capa HTTP los traduce a un código de respuesta.

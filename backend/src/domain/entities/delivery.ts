@@ -7,7 +7,6 @@ export class Delivery {
     readonly transactionId: string,
     readonly addressLine: string,
     readonly city: string,
-    /** Department (administrative region). */
     readonly region: string,
     readonly status: DeliveryStatus,
     readonly createdAt: Date,
@@ -15,7 +14,6 @@ export class Delivery {
     readonly postalCode?: string,
   ) {}
 
-  /** Creates a PENDING delivery for a new transaction. */
   static create(
     id: string,
     transactionId: string,
@@ -38,17 +36,14 @@ export class Delivery {
     );
   }
 
-  /** The payment was approved: the product is assigned to the customer. */
   assign(now: Date = new Date()): Delivery {
     return this.close(DeliveryStatus.ASSIGNED, now);
   }
 
-  /** The payment failed or the reservation expired: nothing will be shipped. */
   cancel(now: Date = new Date()): Delivery {
     return this.close(DeliveryStatus.CANCELLED, now);
   }
 
-  /** A delivery only leaves PENDING once. */
   private close(status: DeliveryStatus, now: Date): Delivery {
     if (this.status !== DeliveryStatus.PENDING) {
       throw new DeliveryNotPendingError(this.id, this.status);
