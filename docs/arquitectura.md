@@ -90,6 +90,7 @@ En `domain/ports/`: interfaces que el dominio necesita del exterior, cada una co
 | `ProductRepository` (`PRODUCT_REPOSITORY`) | `findAll()`, `findById(id)` |
 | `CustomerRepository` (`CUSTOMER_REPOSITORY`) | `findByEmail(email)`, `save(customer)` |
 | `TransactionRepository` (`TRANSACTION_REPOSITORY`) | `create(transaction, delivery)`, `close(transaction, delivery)`, `findById(id)`, `findExpiredPending(now)` |
+| `PaymentGateway` (`PAYMENT_GATEWAY`) | `createPayment(transaction, cardToken)`, `findPayment(gatewayTransactionId)` |
 
 `create` y `close` guardan la transacción, su entrega y el stock del producto en una sola operación atómica.
 
