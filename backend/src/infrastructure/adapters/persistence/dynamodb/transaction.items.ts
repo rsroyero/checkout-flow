@@ -12,8 +12,6 @@ export type TransactionItem = {
   transactionId: string;
   recordType: RecordType.TRANSACTION;
   status: TransactionStatus;
-  pendingStatus?: TransactionStatus.PENDING;
-  expiresAt: string;
   productId: string;
   customerId: string;
   customerEmail: string;
@@ -51,8 +49,6 @@ export const toTransactionItem = (
   transactionId: transaction.id,
   recordType: RecordType.TRANSACTION,
   status: transaction.status,
-  ...pendingIndexKey(transaction),
-  expiresAt: transaction.expiresAt.toISOString(),
   productId: transaction.productId,
   customerId: transaction.customerId,
   customerEmail: transaction.customerEmail,
@@ -71,14 +67,6 @@ export const toTransactionItem = (
   updatedAt: transaction.updatedAt.toISOString(),
 });
 
-/** Only pending transactions carry pendingStatus, so the pending-expiration-index stays sparse. */
-const pendingIndexKey = (
-  transaction: Transaction,
-): Pick<TransactionItem, 'pendingStatus'> =>
-  transaction.status === TransactionStatus.PENDING
-    ? { pendingStatus: TransactionStatus.PENDING }
-    : {};
-
 export const toTransaction = (item: TransactionItem): Transaction =>
   new Transaction(
     item.transactionId,
@@ -93,7 +81,6 @@ export const toTransaction = (item: TransactionItem): Transaction =>
     item.deliveryFeeInCents,
     item.totalAmountInCents,
     item.currency,
-    new Date(item.expiresAt),
     new Date(item.createdAt),
     new Date(item.updatedAt),
     item.cardBrand,

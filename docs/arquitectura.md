@@ -73,19 +73,18 @@ Las entidades son inmutables: un método que cambia el estado devuelve una entid
 
 | Método | Regla | Error |
 |---|---|---|
-| `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas. Confirmar o liberar la reserva lo hace el repositorio al cerrar la transacción | `InsufficientStockError` si no hay suficientes disponibles; `InvalidQuantityError` si la cantidad no es un entero positivo |
-| `Transaction.create(...)` | Crea la transacción en `PENDING`, copia el precio del producto y calcula el total (precio × cantidad + tarifa base + envío) y el vencimiento de la reserva | |
+| `Product.applyStockChange(change)` | Mueve unidades entre stock disponible y reservado | `InsufficientStockError` si no hay suficientes disponibles; `InsufficientReservedStockError` si no hay suficientes reservadas |
+| `Transaction.create(...)` | Crea la transacción en `PENDING`, copia el precio del producto y calcula el total (precio × cantidad + tarifa base + envío) | `InvalidQuantityError` si la cantidad no es un entero positivo |
+| `Transaction.stockChange()` | Unidades que mueve según su estado: `PENDING` las reserva, `APPROVED` vende las reservadas, `DECLINED` y `ERROR` las devuelven a disponibles | |
 | `Transaction.attachPayment(...)` | Guarda el id del cobro en la pasarela y los datos de la tarjeta (franquicia y últimos 4); sigue en `PENDING` | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Transaction.approve()` | Pago aprobado: pasa a `APPROVED`, con el cobro ya guardado por `attachPayment` | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Transaction.decline(...)` | Pago rechazado: pasa a `DECLINED` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
-| `Transaction.fail(...)` | Error en el pago o reserva vencida: pasa a `ERROR` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Transaction.fail(...)` | Error en el pago: pasa a `ERROR` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Delivery.create(...)` | Crea la entrega en `PENDING` | |
 | `Delivery.assign()` | Pago aprobado: pasa a `ASSIGNED` | `DeliveryNotPendingError` si ya no está en `PENDING` |
-| `Delivery.cancel()` | Pago fallido o reserva vencida: pasa a `CANCELLED` | `DeliveryNotPendingError` si ya no está en `PENDING` |
+| `Delivery.cancel()` | Pago fallido: pasa a `CANCELLED` | `DeliveryNotPendingError` si ya no está en `PENDING` |
 | `Customer.create(...)` | Crea el cliente con el email normalizado (sin espacios y en minúsculas) | |
 | `Customer.updateContact(...)` | Cliente que vuelve a comprar: actualiza nombre y teléfono; el email no cambia | |
-
-Los métodos que reciben una cantidad lanzan `InvalidQuantityError` si no es un entero positivo.
 
 ## Puertos
 
@@ -95,7 +94,7 @@ En `domain/ports/`: interfaces que el dominio necesita del exterior, cada una co
 |---|---|
 | `ProductRepository` (`PRODUCT_REPOSITORY`) | `findAll()`, `findById(id)` |
 | `CustomerRepository` (`CUSTOMER_REPOSITORY`) | `findByEmail(email)`, `save(customer)` |
-| `TransactionRepository` (`TRANSACTION_REPOSITORY`) | `create(transaction, delivery)`, `close(transaction, delivery)`, `savePayment(transaction)`, `findById(id)`, `findExpiredPending(now)` |
+| `TransactionRepository` (`TRANSACTION_REPOSITORY`) | `create(transaction, delivery)`, `close(transaction, delivery)`, `savePayment(transaction)`, `findById(id)` |
 | `PaymentGateway` (`PAYMENT_GATEWAY`) | `createPayment(transaction, cardToken)`, `findPayment(gatewayTransactionId)` |
 | `IdGenerator` (`ID_GENERATOR`) | `generate()` |
 
@@ -111,13 +110,12 @@ En `application/use-cases/`, uno por archivo. Son clases sin decoradores que rec
 | `GetProductUseCase` | Devuelve un producto por id | `ProductNotFoundError` si no existe |
 | `CreateTransactionUseCase` | Crea la compra y la cobra (ver abajo) | `ProductNotFoundError`, `InvalidQuantityError`, `InsufficientStockError` |
 | `GetTransactionUseCase` | Devuelve la transacción con su entrega. Si sigue `PENDING` con un cobro, consulta la pasarela y, si ya hay resultado, la cierra como en la tabla de abajo | `TransactionNotFoundError` si no existe |
-| `ExpirePendingTransactionsUseCase` | Revisa las transacciones `PENDING` con la reserva vencida. Sin cobro, las pasa a `ERROR` y libera el stock; con cobro, aplica el resultado de la pasarela, o las deja reservadas si aún no lo hay. Devuelve las cerradas y los ids que no se pudieron cerrar | |
 
-`CreateTransactionUseCase` recibe el producto, la cantidad, los datos del cliente y de la entrega y el token de la tarjeta. La tarifa base, el costo de envío y los minutos de reserva llegan por constructor (`CheckoutSettings`).
+`CreateTransactionUseCase` recibe el producto, la cantidad, los datos del cliente y de la entrega y el token de la tarjeta. La tarifa base y el costo de envío llegan por constructor (`CheckoutSettings`).
 
-1. Valida que el producto exista y tenga stock.
-2. Crea el cliente o actualiza su contacto (se busca por email).
-3. Crea la transacción y la entrega en `PENDING`, y las guarda reservando el stock.
+1. Valida que el producto exista.
+2. Prepara el cliente (nuevo, o con el contacto actualizado si el email ya existe), la transacción y la entrega en `PENDING`, y valida con el dominio que haya stock. Si algo falla, no se guarda nada.
+3. Guarda el cliente, y la transacción y la entrega reservando el stock.
 4. Cobra con la pasarela de pagos y aplica el resultado:
 
 | Resultado de la pasarela | Transacción | Entrega | Stock |
@@ -141,12 +139,11 @@ Un pago rechazado o fallido no lanza un error: el caso de uso devuelve la transa
 
 `persistence.providers.ts` enlaza los puertos de los repositorios según `PERSISTENCE`. Los repositorios en memoria pierden los datos al reiniciar: sirven para desarrollo local y pruebas, y la configuración los rechaza con `NODE_ENV=production`.
 
-Los repositorios no deciden nada del negocio: el stock nuevo lo calcula `Product` (`reserve` al crear la transacción, `closeReservation` al cerrarla) y el adaptador solo lo guarda. En DynamoDB:
+Los repositorios no deciden nada del negocio: las unidades que se mueven las dice `Transaction.stockChange()`. El repositorio en memoria las aplica con `Product.applyStockChange`; en DynamoDB:
 
 - Crear y cerrar una transacción escribe el producto, la transacción y la entrega en un solo `TransactWriteItems`.
-- **Concurrencia optimista:** la actualización del producto lleva la condición `availableStock` y `reservedStock` iguales a los leídos. Si otra compra los cambió antes, DynamoDB cancela todo, el repositorio vuelve a leer el producto y el dominio recalcula; hasta 3 intentos. Así dos compras simultáneas nunca venden la misma unidad.
+- El producto se actualiza sumando el cambio a sus contadores (`availableStock + :available`), sin leerlo antes, con la condición de que ninguno quede negativo. Si dos compras piden la última unidad al mismo tiempo, DynamoDB aplica una y cancela la otra, que falla con `InsufficientStockError`.
 - Cerrar la transacción o guardar el pago lleva la condición `status = PENDING`: si ya se cerró, falla con `TransactionNotPendingError` y el stock no se toca dos veces.
-- Solo los ítems `PENDING` llevan `pendingStatus`, por lo que `pending-expiration-index` es un índice disperso.
 
 `HttpPaymentGateway` usa la API REST de la pasarela de pagos:
 

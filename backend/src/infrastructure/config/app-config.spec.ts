@@ -5,7 +5,6 @@ const validEnv = {
   PERSISTENCE: 'memory',
   BASE_FEE_IN_CENTS: '300000',
   DELIVERY_FEE_IN_CENTS: '1000000',
-  RESERVATION_MINUTES: '15',
   PAYMENT_GATEWAY_BASE_URL: 'https://gateway.test/v1/',
   PAYMENT_GATEWAY_PUBLIC_KEY: 'pub_test',
   PAYMENT_GATEWAY_PRIVATE_KEY: 'prv_test',
@@ -29,7 +28,6 @@ describe('loadConfig', () => {
       checkout: {
         baseFeeInCents: 300000,
         deliveryFeeInCents: 1000000,
-        reservationMinutes: 15,
       },
       paymentGateway: {
         baseUrl: 'https://gateway.test/v1',
@@ -54,9 +52,9 @@ describe('loadConfig', () => {
     'fails when a number setting is %p',
     (value) => {
       expect(() =>
-        loadConfig({ ...validEnv, RESERVATION_MINUTES: value }),
+        loadConfig({ ...validEnv, BASE_FEE_IN_CENTS: value }),
       ).toThrow(
-        'Environment variable RESERVATION_MINUTES must be a positive integer',
+        'Environment variable BASE_FEE_IN_CENTS must be a positive integer',
       );
     },
   );

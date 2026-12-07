@@ -38,7 +38,10 @@ describe('InMemoryProductRepository', () => {
 
   describe('replace', () => {
     it('stores the new version of the product', () => {
-      const reserved = products[0].reserve(2);
+      const reserved = products[0].applyStockChange({
+        available: -2,
+        reserved: 2,
+      });
 
       repository.replace(reserved);
 

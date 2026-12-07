@@ -40,7 +40,6 @@ export type CreateTransactionInput = {
 export type CheckoutSettings = {
   baseFeeInCents: number;
   deliveryFeeInCents: number;
-  reservationMinutes: number;
 };
 
 export class CreateTransactionUseCase {
@@ -57,8 +56,7 @@ export class CreateTransactionUseCase {
     input: CreateTransactionInput,
   ): Promise<TransactionWithDelivery> {
     const product = await this.findProduct(input.productId);
-    this.assertCanReserve(product, input.quantity);
-    const customer = await this.saveCustomer(input.customer);
+    const customer = await this.buildCustomer(input.customer);
 
     const transaction = Transaction.create(
       this.idGenerator.generate(),
@@ -67,7 +65,6 @@ export class CreateTransactionUseCase {
       input.quantity,
       this.settings.baseFeeInCents,
       this.settings.deliveryFeeInCents,
-      this.settings.reservationMinutes,
     );
     const delivery = Delivery.create(
       this.idGenerator.generate(),
@@ -77,6 +74,9 @@ export class CreateTransactionUseCase {
       input.delivery.region,
       input.delivery.postalCode,
     );
+    this.assertStockAvailable(product, transaction);
+
+    await this.customerRepository.save(customer);
     await this.transactionRepository.create(transaction, delivery);
 
     const charged = await this.charge(transaction, input.cardToken);
@@ -91,17 +91,13 @@ export class CreateTransactionUseCase {
     return product;
   }
 
-  private assertCanReserve(product: Product, quantity: number): void {
-    product.reserve(quantity);
-  }
-
-  private async saveCustomer(
+  private async buildCustomer(
     data: CreateTransactionInput['customer'],
   ): Promise<Customer> {
     const existing = await this.customerRepository.findByEmail(
       Customer.normalizeEmail(data.email),
     );
-    const customer = existing
+    return existing
       ? existing.updateContact(data.fullName, data.phoneNumber)
       : Customer.create(
           this.idGenerator.generate(),
@@ -109,8 +105,13 @@ export class CreateTransactionUseCase {
           data.fullName,
           data.phoneNumber,
         );
-    await this.customerRepository.save(customer);
-    return customer;
+  }
+
+  private assertStockAvailable(
+    product: Product,
+    transaction: Transaction,
+  ): void {
+    product.applyStockChange(transaction.stockChange());
   }
 
   private charge(

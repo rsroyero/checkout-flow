@@ -37,7 +37,6 @@ const pending = Transaction.create(
   2,
   300_000,
   1_000_000,
-  15,
   createdAt,
 );
 const charged = pending.attachPayment('gw-123', 'VISA', '4242', createdAt);
@@ -63,7 +62,6 @@ describe('GetTransactionUseCase', () => {
       close,
       savePayment: jest.fn(),
       findById,
-      findExpiredPending: jest.fn(),
     },
     { createPayment: jest.fn(), findPayment },
   );

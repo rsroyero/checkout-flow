@@ -132,7 +132,7 @@ classDiagram
 | `customers` | `email` | | Clientes |
 | `transactions` | `transactionId` | `recordType` (`TRANSACTION` / `DELIVERY`) | Cada transacción y su entrega |
 
-El stock se reserva al crear la transacción, se descuenta si el pago se aprueba y se libera si el pago falla o la reserva vence. Cada cambio actualiza producto, transacción y entrega en una sola operación atómica, con concurrencia optimista para que dos compras no vendan la misma unidad. Los productos de ejemplo se cargan al desplegar.
+El stock se reserva al crear la transacción, se descuenta si el pago se aprueba y se libera si el pago falla. Cada cambio actualiza producto, transacción y entrega en una sola operación atómica, con la condición de que el stock no quede negativo, para que dos compras no vendan la misma unidad. Los productos de ejemplo se cargan al desplegar.
 
 Atributos, patrones de acceso y estados en [docs/modelo-de-datos.md](docs/modelo-de-datos.md).
 
@@ -142,7 +142,7 @@ Pruebas unitarias con Jest en los dos proyectos. `npm test` falla si la cobertur
 
 | Proyecto | Suites | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|
-| Backend | 23 | 203 | 100 % | 93,85 % | 100 % | 100 % |
+| Backend | 22 | 188 | 100 % | 93,17 % | 100 % | 100 % |
 | Frontend | 21 | 129 | 98,74 % | 98,76 % | 100 % | 99,42 % |
 
 ```bash

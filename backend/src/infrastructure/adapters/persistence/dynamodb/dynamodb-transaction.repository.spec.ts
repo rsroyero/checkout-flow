@@ -4,7 +4,6 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
-  GetCommand,
   PutCommand,
   QueryCommand,
   TransactWriteCommand,
@@ -13,20 +12,16 @@ import { mockClient } from 'aws-sdk-client-mock';
 import { Delivery } from '../../../../domain/entities/delivery';
 import { TransactionStatus } from '../../../../domain/enums/transaction-status';
 import { InsufficientStockError } from '../../../../domain/errors/insufficient-stock.error';
-import { ProductNotFoundError } from '../../../../domain/errors/product-not-found.error';
 import { TransactionNotFoundError } from '../../../../domain/errors/transaction-not-found.error';
 import { TransactionNotPendingError } from '../../../../domain/errors/transaction-not-pending.error';
 import {
-  buildProduct,
   documentClient,
   now,
   pendingDelivery,
   pendingTransaction,
   tables,
 } from './dynamodb.fixtures';
-import { PENDING_EXPIRATION_INDEX } from './dynamodb-tables';
 import { DynamoDbTransactionRepository } from './dynamodb-transaction.repository';
-import { toProductItem } from './product.item';
 import { toDeliveryItem, toTransactionItem } from './transaction.items';
 
 const cancelled = (...codes: string[]) =>
@@ -38,8 +33,6 @@ const cancelled = (...codes: string[]) =>
       : undefined,
   });
 
-const stockChanged = () => cancelled('ConditionalCheckFailed', 'None', 'None');
-
 const approvedTransaction = pendingTransaction.approve(now);
 const assignedDelivery = pendingDelivery.assign(now);
 
@@ -50,10 +43,6 @@ describe('DynamoDbTransactionRepository', () => {
     tables,
   );
 
-  const givenProduct = (availableStock: number, reservedStock: number) =>
-    dynamoDb.on(GetCommand).resolves({
-      Item: toProductItem(buildProduct(availableStock, reservedStock)),
-    });
   const givenStored = (...items: object[]) =>
     dynamoDb.on(QueryCommand).resolves({ Items: items });
   const writes = () =>
@@ -64,92 +53,45 @@ describe('DynamoDbTransactionRepository', () => {
   beforeEach(() => dynamoDb.reset());
 
   describe('create', () => {
-    it('reserves the stock and saves the transaction and its delivery in one transaction', async () => {
-      givenProduct(10, 0);
+    it('reserves the stock and saves the transaction and its delivery in one atomic write', async () => {
       dynamoDb.on(TransactWriteCommand).resolves({});
 
       await repository.create(pendingTransaction, pendingDelivery);
 
       const [productWrite, transactionWrite, deliveryWrite] = writes()[0];
-      expect(productWrite.Update).toEqual(
-        expect.objectContaining({
-          TableName: tables.products,
-          Key: { productId: 'mechanical-keyboard' },
-          ConditionExpression:
-            'availableStock = :readAvailable AND reservedStock = :readReserved',
-          ExpressionAttributeValues: expect.objectContaining({
-            ':available': 8,
-            ':reserved': 2,
-            ':readAvailable': 10,
-            ':readReserved': 0,
-          }) as object,
-        }),
-      );
+      expect(productWrite.Update).toEqual({
+        TableName: tables.products,
+        Key: { productId: 'mechanical-keyboard' },
+        UpdateExpression:
+          'SET availableStock = availableStock + :available, reservedStock = reservedStock + :reserved, updatedAt = :updatedAt',
+        ConditionExpression:
+          'availableStock >= :minAvailable AND reservedStock >= :minReserved',
+        ExpressionAttributeValues: {
+          ':available': -2,
+          ':reserved': 2,
+          ':updatedAt': pendingTransaction.updatedAt.toISOString(),
+          ':minAvailable': 2,
+          ':minReserved': 0,
+        },
+      });
       expect(transactionWrite.Put).toEqual({
         TableName: tables.transactions,
         Item: toTransactionItem(pendingTransaction),
       });
-      expect(transactionWrite.Put?.Item).toEqual(
-        expect.objectContaining({
-          recordType: 'TRANSACTION',
-          pendingStatus: 'PENDING',
-          expiresAt: '2026-12-06T15:15:00.000Z',
-        }),
-      );
       expect(deliveryWrite.Put).toEqual({
         TableName: tables.transactions,
         Item: toDeliveryItem(pendingDelivery),
       });
     });
 
-    it('reads the product again and retries when another purchase changed the stock', async () => {
-      dynamoDb
-        .on(GetCommand)
-        .resolvesOnce({ Item: toProductItem(buildProduct(10, 0)) })
-        .resolves({ Item: toProductItem(buildProduct(9, 1)) });
+    it('fails with InsufficientStockError when the stock condition fails', async () => {
       dynamoDb
         .on(TransactWriteCommand)
-        .rejectsOnce(stockChanged())
-        .resolves({});
-
-      await repository.create(pendingTransaction, pendingDelivery);
-
-      const retried = writes()[1][0].Update?.ExpressionAttributeValues;
-      expect(retried).toEqual(
-        expect.objectContaining({ ':available': 7, ':reserved': 3 }),
-      );
-    });
-
-    it('fails with InsufficientStockError when the stock left after a conflict is not enough', async () => {
-      dynamoDb
-        .on(GetCommand)
-        .resolvesOnce({ Item: toProductItem(buildProduct(2, 0)) })
-        .resolves({ Item: toProductItem(buildProduct(1, 1)) });
-      dynamoDb.on(TransactWriteCommand).rejects(stockChanged());
+        .rejects(cancelled('ConditionalCheckFailed', 'None', 'None'));
 
       await expect(
         repository.create(pendingTransaction, pendingDelivery),
-      ).rejects.toThrow(
-        new InsufficientStockError('mechanical-keyboard', 2, 1),
-      );
-    });
-
-    it('gives up after three conflicting attempts', async () => {
-      givenProduct(10, 0);
-      dynamoDb.on(TransactWriteCommand).rejects(stockChanged());
-
-      await expect(
-        repository.create(pendingTransaction, pendingDelivery),
-      ).rejects.toBeInstanceOf(TransactionCanceledException);
-      expect(writes()).toHaveLength(3);
-    });
-
-    it('fails with ProductNotFoundError when the product does not exist', async () => {
-      dynamoDb.on(GetCommand).resolves({});
-
-      await expect(
-        repository.create(pendingTransaction, pendingDelivery),
-      ).rejects.toThrow(new ProductNotFoundError('mechanical-keyboard'));
+      ).rejects.toThrow(new InsufficientStockError('mechanical-keyboard', 2));
     });
 
     it.each([
@@ -159,27 +101,29 @@ describe('DynamoDbTransactionRepository', () => {
       ],
       ['a cancellation without reasons', cancelled()],
       ['any other error', new Error('ProvisionedThroughputExceeded')],
-    ])('does not retry on %s', async (_, error) => {
-      givenProduct(10, 0);
+    ])('propagates %s', async (_, error) => {
       dynamoDb.on(TransactWriteCommand).rejects(error);
 
       await expect(
         repository.create(pendingTransaction, pendingDelivery),
       ).rejects.toBe(error);
-      expect(writes()).toHaveLength(1);
     });
   });
 
   describe('close', () => {
     it('sells the reserved units and saves the closed transaction only if it is still pending', async () => {
-      givenProduct(8, 2);
       dynamoDb.on(TransactWriteCommand).resolves({});
 
       await repository.close(approvedTransaction, assignedDelivery);
 
       const [productWrite, transactionWrite, deliveryWrite] = writes()[0];
       expect(productWrite.Update?.ExpressionAttributeValues).toEqual(
-        expect.objectContaining({ ':available': 8, ':reserved': 0 }),
+        expect.objectContaining({
+          ':available': 0,
+          ':reserved': -2,
+          ':minAvailable': 0,
+          ':minReserved': 2,
+        }),
       );
       expect(transactionWrite.Put).toEqual({
         TableName: tables.transactions,
@@ -188,12 +132,10 @@ describe('DynamoDbTransactionRepository', () => {
         ExpressionAttributeNames: { '#status': 'status' },
         ExpressionAttributeValues: { ':pending': 'PENDING' },
       });
-      expect(transactionWrite.Put?.Item).not.toHaveProperty('pendingStatus');
       expect(deliveryWrite.Put?.Item).toEqual(toDeliveryItem(assignedDelivery));
     });
 
     it('returns the units to the available stock when the payment was declined', async () => {
-      givenProduct(8, 2);
       dynamoDb.on(TransactWriteCommand).resolves({});
 
       await repository.close(
@@ -202,12 +144,20 @@ describe('DynamoDbTransactionRepository', () => {
       );
 
       expect(writes()[0][0].Update?.ExpressionAttributeValues).toEqual(
-        expect.objectContaining({ ':available': 10, ':reserved': 0 }),
+        expect.objectContaining({ ':available': 2, ':reserved': -2 }),
       );
     });
 
+    it('propagates a failed stock condition, since the reserved units are missing', async () => {
+      const error = cancelled('ConditionalCheckFailed', 'None', 'None');
+      dynamoDb.on(TransactWriteCommand).rejects(error);
+
+      await expect(
+        repository.close(approvedTransaction, assignedDelivery),
+      ).rejects.toBe(error);
+    });
+
     it('fails with TransactionNotPendingError when it was already closed', async () => {
-      givenProduct(8, 2);
       dynamoDb
         .on(TransactWriteCommand)
         .rejects(cancelled('None', 'ConditionalCheckFailed', 'None'));
@@ -224,7 +174,6 @@ describe('DynamoDbTransactionRepository', () => {
     });
 
     it('fails with TransactionNotFoundError when it does not exist', async () => {
-      givenProduct(8, 2);
       dynamoDb
         .on(TransactWriteCommand)
         .rejects(cancelled('None', 'ConditionalCheckFailed', 'None'));
@@ -339,55 +288,6 @@ describe('DynamoDbTransactionRepository', () => {
       dynamoDb.on(QueryCommand).resolves({});
 
       await expect(repository.findById('t-001')).resolves.toBeNull();
-    });
-  });
-
-  describe('findExpiredPending', () => {
-    it('queries the sparse index for pending reservations that expired and loads each one', async () => {
-      dynamoDb
-        .on(QueryCommand, { IndexName: PENDING_EXPIRATION_INDEX })
-        .resolvesOnce({
-          Items: [{ transactionId: 't-001' }],
-          LastEvaluatedKey: { transactionId: 't-001' },
-        })
-        .resolvesOnce({ Items: [{ transactionId: 't-404' }] });
-      dynamoDb
-        .on(QueryCommand, { ExpressionAttributeValues: { ':id': 't-001' } })
-        .resolves({
-          Items: [
-            toTransactionItem(pendingTransaction),
-            toDeliveryItem(pendingDelivery),
-          ],
-        });
-      dynamoDb
-        .on(QueryCommand, { ExpressionAttributeValues: { ':id': 't-404' } })
-        .resolves({ Items: [] });
-
-      const expired = await repository.findExpiredPending(
-        new Date('2026-12-06T15:20:00.000Z'),
-      );
-
-      expect(expired).toEqual([
-        { transaction: pendingTransaction, delivery: pendingDelivery },
-      ]);
-      expect(
-        dynamoDb.commandCalls(QueryCommand)[0].args[0].input,
-      ).toMatchObject({
-        TableName: tables.transactions,
-        IndexName: PENDING_EXPIRATION_INDEX,
-        KeyConditionExpression:
-          'pendingStatus = :pending AND expiresAt <= :now',
-        ExpressionAttributeValues: {
-          ':pending': 'PENDING',
-          ':now': '2026-12-06T15:20:00.000Z',
-        },
-      });
-    });
-
-    it('returns an empty list when the index page has no items', async () => {
-      dynamoDb.on(QueryCommand).resolves({});
-
-      await expect(repository.findExpiredPending(now)).resolves.toEqual([]);
     });
   });
 });

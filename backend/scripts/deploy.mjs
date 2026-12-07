@@ -87,7 +87,6 @@ aws([
   `PaymentGatewayIntegritySecret=${required('PAYMENT_GATEWAY_INTEGRITY_SECRET')}`,
   `BaseFeeInCents=${required('BASE_FEE_IN_CENTS')}`,
   `DeliveryFeeInCents=${required('DELIVERY_FEE_IN_CENTS')}`,
-  `ReservationMinutes=${required('RESERVATION_MINUTES')}`,
 ]);
 
 const outputs = Object.fromEntries(
