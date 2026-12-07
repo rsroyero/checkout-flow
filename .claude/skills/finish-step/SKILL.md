@@ -18,13 +18,11 @@ node .claude/skills/finish-step/scripts/finish-step.mjs
 | Verificación | Qué revisa |
 |---|---|
 | Arquitectura hexagonal | El verificador de la skill `hexagonal-architecture` |
-| Tipos | `tsc --noEmit` del backend |
-| Lint | ESLint + Prettier **sin `--fix`**: solo reporta |
-| Pruebas y cobertura | `npm test`; falla si la cobertura global baja de 90 % |
-| Build | `npm run build` |
+| Backend: tipos, lint, pruebas y build | `tsc --noEmit`, ESLint + Prettier **sin `--fix`**, `npm test` (falla si la cobertura global baja de 90 %) y `npm run build` |
+| Frontend: lint, pruebas y build | oxlint + `prettier --check`, `npm test` (mismo umbral de 90 %) y `npm run build` (incluye `tsc -b`) |
 | Términos prohibidos | Que los términos de `.claude/forbidden-terms.local` (uno por línea, archivo ignorado por git) no aparezcan en archivos versionados o nuevos, en el nombre de la rama ni en los mensajes de commit de la rama |
 
-Si algo falla, corrígelo y vuelve a ejecutar el script hasta que todo pase. Si falla el lint por formato, `npm run lint` (con `--fix`) lo corrige. Nunca escribas un término prohibido en un archivo versionado, ni siquiera en este script o en una prueba.
+Si algo falla, corrígelo y vuelve a ejecutar el script hasta que todo pase. Si falla el formato, `npm run lint` (backend, con `--fix`) o `npm run format` (frontend) lo corrige. Nunca escribas un término prohibido en un archivo versionado, ni siquiera en este script o en una prueba.
 
 ## 2 · Revisión manual
 
