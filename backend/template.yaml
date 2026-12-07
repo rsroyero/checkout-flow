@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: checkout-flow backend (API HTTP en Lambda + DynamoDB)
+
+Parameters:
+  PaymentGatewayBaseUrl:
+    Type: String
+  PaymentGatewayPublicKey:
+    Type: String
+  PaymentGatewayPrivateKey:
+    Type: String
+    NoEcho: true
+  PaymentGatewayIntegritySecret:
+    Type: String
+    NoEcho: true
+  CorsOrigin:
+    Type: String
+  BaseFeeInCents:
+    Type: Number
+  DeliveryFeeInCents:
+    Type: Number
+  ReservationMinutes:
+    Type: Number
+
+Resources:
+  ProductsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-products
+      AttributeDefinitions:
+        - { AttributeName: productId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: productId, KeyType: HASH }
+      ProvisionedThroughput: { ReadCapacityUnits: 2, WriteCapacityUnits: 2 }
+
+  CustomersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-customers
+      AttributeDefinitions:
+        - { AttributeName: email, AttributeType: S }
+      KeySchema:
+        - { AttributeName: email, KeyType: HASH }
+      ProvisionedThroughput: { ReadCapacityUnits: 2, WriteCapacityUnits: 2 }
+
+  TransactionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-transactions
+      AttributeDefinitions:
+        - { AttributeName: transactionId, AttributeType: S }
+        - { AttributeName: recordType, AttributeType: S }
+        - { AttributeName: pendingStatus, AttributeType: S }
+        - { AttributeName: expiresAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: transactionId, KeyType: HASH }
+        - { AttributeName: recordType, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: pending-expiration-index
+          KeySchema:
+            - { AttributeName: pendingStatus, KeyType: HASH }
+            - { AttributeName: expiresAt, KeyType: RANGE }
+          Projection: { ProjectionType: KEYS_ONLY }
+          ProvisionedThroughput: { ReadCapacityUnits: 1, WriteCapacityUnits: 1 }
+      ProvisionedThroughput: { ReadCapacityUnits: 3, WriteCapacityUnits: 3 }
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 7
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
+      CodeUri: .aws-build/function
+      Handler: dist/lambda.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 29
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          NODE_ENV: production
+          PERSISTENCE: dynamodb
+          DYNAMODB_PRODUCTS_TABLE: !Ref ProductsTable
+          DYNAMODB_CUSTOMERS_TABLE: !Ref CustomersTable
+          DYNAMODB_TRANSACTIONS_TABLE: !Ref TransactionsTable
+          CORS_ORIGIN: !Ref CorsOrigin
+          BASE_FEE_IN_CENTS: !Ref BaseFeeInCents
+          DELIVERY_FEE_IN_CENTS: !Ref DeliveryFeeInCents
+          RESERVATION_MINUTES: !Ref ReservationMinutes
+          PAYMENT_GATEWAY_BASE_URL: !Ref PaymentGatewayBaseUrl
+          PAYMENT_GATEWAY_PUBLIC_KEY: !Ref PaymentGatewayPublicKey
+          PAYMENT_GATEWAY_PRIVATE_KEY: !Ref PaymentGatewayPrivateKey
+          PAYMENT_GATEWAY_INTEGRITY_SECRET: !Ref PaymentGatewayIntegritySecret
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref ProductsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref CustomersTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref TransactionsTable }
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt ProductsTable.Arn
+      Events:
+        Api:
+          Type: HttpApi
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  ProductsTable:
+    Value: !Ref ProductsTable
+  CustomersTable:
+    Value: !Ref CustomersTable
+  TransactionsTable:
+    Value: !Ref TransactionsTable

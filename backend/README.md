@@ -34,6 +34,22 @@ npm run build        # compila a dist/
 npm run start:prod   # ejecuta la versión compilada
 ```
 
+## Despliegue en AWS
+
+```bash
+npm run deploy
+```
+
+Requiere el AWS CLI con credenciales y región configuradas (`aws configure`). El script `scripts/deploy.mjs`:
+
+1. Compila y arma el paquete de la función con las dependencias de producción (`.aws-build/`, ignorado por git).
+2. Sube el código a un bucket S3 privado de artefactos (lo crea la primera vez).
+3. Despliega `template.yaml` con CloudFormation (stack `checkout-flow`): las 3 tablas de DynamoDB, la función Lambda (Node.js 22, `src/lambda.ts`) y una API HTTP de API Gateway con HTTPS. Los logs quedan en CloudWatch durante 7 días.
+4. Carga los productos en DynamoDB (solo los que no existen).
+5. Imprime la URL de la API y de Swagger.
+
+Las llaves de la pasarela se leen de `.env` y llegan a CloudFormation como parámetros `NoEcho`: no se versionan ni se muestran en la consola de CloudFormation. La función corre con `NODE_ENV=production` y `PERSISTENCE=dynamodb`, y su rol solo puede leer y escribir sus 3 tablas.
+
 ## Pruebas
 
 ```bash
@@ -43,7 +59,7 @@ npm run test:watch   # pruebas unitarias en modo observación, sin cobertura
 
 `npm test` muestra cada prueba, la tabla de cobertura por archivo y un resumen. **Falla si la cobertura global baja de 90 %** en sentencias, ramas, funciones o líneas. El reporte HTML queda en `coverage/lcov-report/index.html`.
 
-`main.ts`, `seed.ts`, los módulos de NestJS (`*.module.ts`) y los datos de prueba (`*.fixtures.ts`) no cuentan en la cobertura. Los repositorios de DynamoDB se prueban con el SDK simulado (`aws-sdk-client-mock`). La API completa se prueba con Supertest en `src/app.spec.ts`, con la pasarela de pagos simulada.
+`main.ts`, `lambda.ts`, `seed.ts`, los módulos de NestJS (`*.module.ts`) y los datos de prueba (`*.fixtures.ts`) no cuentan en la cobertura. Los repositorios de DynamoDB se prueban con el SDK simulado (`aws-sdk-client-mock`). La API completa se prueba con Supertest en `src/app.spec.ts`, con la pasarela de pagos simulada.
 
 ## API
 
@@ -92,9 +108,12 @@ backend/
 │   │   └── config/             Configuración
 │   ├── shared/                 Utilidades transversales
 │   ├── app.module.ts           Módulo raíz: enlaza puertos, adaptadores y casos de uso
-│   ├── main.ts                 Punto de entrada: carga .env, configura la API y escucha en PORT
+│   ├── main.ts                 Punto de entrada local: carga .env, configura la API y escucha en PORT
+│   ├── lambda.ts               Punto de entrada en AWS Lambda (API Gateway → Express → NestJS)
 │   └── seed.ts                 Carga los productos en la tabla de DynamoDB (npm run seed)
 ├── .env.example                Variables de entorno necesarias (sin valores secretos)
+├── template.yaml               Infraestructura en AWS (CloudFormation con la transformación SAM)
+├── scripts/deploy.mjs          Despliegue en AWS (npm run deploy)
 ├── eslint.config.mjs
 ├── nest-cli.json
 ├── tsconfig.json

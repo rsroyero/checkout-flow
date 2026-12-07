@@ -16,17 +16,20 @@
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "seed": "node dist/seed.js"
+    "seed": "node dist/seed.js",
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1185.0",
     "@aws-sdk/lib-dynamodb": "^3.1185.0",
+    "@codegenie/serverless-express": "^5.0.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/swagger": "^11.4.8",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "express": "^5.2.1",
     "helmet": "^8.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
@@ -37,6 +40,7 @@
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
+    "@types/aws-lambda": "^8.10.164",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
@@ -76,6 +80,7 @@
       "**/*.(t|j)s",
       "!main.ts",
       "!seed.ts",
+      "!lambda.ts",
       "!**/*.module.ts",
       "!**/*.fixtures.ts"
     ],
