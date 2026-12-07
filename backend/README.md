@@ -24,10 +24,14 @@ npm run start:prod   # ejecuta la versión compilada
 ## Pruebas
 
 ```bash
-npm test             # pruebas unitarias (Jest)
+npm test             # pruebas unitarias (Jest) con cobertura
+npm run test:watch   # pruebas unitarias en modo observación, sin cobertura
 npm run test:e2e     # pruebas end-to-end (Jest + Supertest)
-npm run test:cov     # cobertura de código
 ```
+
+`npm test` muestra cada prueba, la tabla de cobertura por archivo y un resumen. **Falla si la cobertura global baja de 90 %** en sentencias, ramas, funciones o líneas. El reporte HTML queda en `coverage/lcov-report/index.html`.
+
+`main.ts` y los módulos de NestJS (`*.module.ts`) no cuentan en la cobertura, porque solo conectan la aplicación.
 
 ## Calidad de código
 

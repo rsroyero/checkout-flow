@@ -6,7 +6,7 @@ Aplicación fullstack para comprar un producto pagando con tarjeta de crédito.
 
 ```
 checkout-flow/
-├── .claude/    Configuración de Claude Code (skill de arquitectura hexagonal)
+├── .claude/    Configuración de Claude Code (skills de arquitectura, pruebas, código limpio y cierre de pasos)
 ├── backend/    API REST en NestJS
 ├── docs/       Documentación del proyecto
 └── CLAUDE.md   Guía para Claude Code
