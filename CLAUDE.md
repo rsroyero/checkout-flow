@@ -12,10 +12,9 @@ Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando
 npm run start:dev                     # servidor con recarga en http://localhost:3000 (PORT)
 npm run build                         # compila a dist/ con nest build
 npm run lint                          # ESLint + Prettier (con --fix)
-npm test                              # pruebas unitarias: src/**/*.spec.ts
+npm test                              # pruebas unitarias (src/**/*.spec.ts) con detalle y cobertura; falla si la cobertura global baja de 90 %
 npm run test:e2e                      # pruebas e2e: test/**/*.e2e-spec.ts (config: test/jest-e2e.json)
-npm run test:cov                      # cobertura (salida en backend/coverage/)
-npx jest src/ruta/archivo.spec.ts     # una sola prueba por archivo
+npx jest src/ruta/archivo.spec.ts     # una sola prueba por archivo (sin cobertura)
 npx jest -t "nombre del test"         # una sola prueba por nombre
 ```
 
@@ -37,6 +36,12 @@ Arquitectura hexagonal (puertos y adaptadores) en `backend/src`, con la regla de
 - Dominio y casos de uso se prueban con dobles en memoria de los puertos, sin `Test.createTestingModule`; el `.spec.ts` va junto al archivo.
 
 **Todo cambio en `backend/src` debe pasar por la skill `hexagonal-architecture`** (`.claude/skills/hexagonal-architecture/SKILL.md`): antes de escribir el código, para decidir la capa, y al terminar, para ejecutar el verificador y el checklist. Una tarea del backend no está terminada si el verificador falla.
+
+Otras skills del proyecto (`.claude/skills/`):
+
+- `backend-testing`: convenciones de las pruebas con Jest; úsala antes de crear o cambiar un `*.spec.ts`.
+- `clean-code`: nombres, funciones, inmutabilidad, errores, tipos, comentarios mínimos y YAGNI, con checklist de revisión; úsala al escribir o revisar código.
+- `finish-step`: cierre de cada paso. Ejecuta `node .claude/skills/finish-step/scripts/finish-step.mjs` (arquitectura, tipos, lint, pruebas con cobertura ≥ 90 %, build y términos prohibidos) y propone el commit. Los términos prohibidos se leen de `.claude/forbidden-terms.local`, que git ignora.
 
 `app.controller.ts` y `app.service.ts` son los ejemplos de NestJS y se reemplazarán.
 
