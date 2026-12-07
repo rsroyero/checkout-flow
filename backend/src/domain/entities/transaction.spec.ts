@@ -34,6 +34,9 @@ const BASE_FEE = 300000;
 const DELIVERY_FEE = 1000000;
 const RESERVATION_MINUTES = 15;
 
+const createCharged = () =>
+  createPending().attachPayment('gw-123', 'VISA', '4242', createdAt);
+
 const createPending = (quantity = 2) =>
   Transaction.create(
     't-001',
@@ -112,48 +115,88 @@ describe('Transaction', () => {
     });
   });
 
-  describe('approve', () => {
-    it('moves a PENDING transaction to APPROVED with the provider id', () => {
-      const approved = createPending().approve('gw-123', later);
+  describe('attachPayment', () => {
+    it('stores the payment data and keeps the transaction PENDING', () => {
+      const withPayment = createPending().attachPayment(
+        'gw-123',
+        'VISA',
+        '4242',
+        later,
+      );
 
-      expect(approved.status).toBe(TransactionStatus.APPROVED);
-      expect(approved.gatewayTransactionId).toBe('gw-123');
-      expect(approved.statusMessage).toBeUndefined();
-      expect(approved.updatedAt).toBe(later);
+      expect(withPayment).toEqual(
+        expect.objectContaining({
+          status: TransactionStatus.PENDING,
+          gatewayTransactionId: 'gw-123',
+          cardBrand: 'VISA',
+          cardLastFour: '4242',
+          updatedAt: later,
+        }),
+      );
+    });
+
+    it('allows a payment without card data', () => {
+      const withPayment = createPending().attachPayment(
+        'gw-123',
+        undefined,
+        undefined,
+        later,
+      );
+
+      expect(withPayment.gatewayTransactionId).toBe('gw-123');
+      expect(withPayment.cardBrand).toBeUndefined();
+      expect(withPayment.cardLastFour).toBeUndefined();
+    });
+  });
+
+  describe('approve', () => {
+    it('moves a PENDING transaction to APPROVED and keeps the payment data', () => {
+      const approved = createCharged().approve(later);
+
+      expect(approved).toEqual(
+        expect.objectContaining({
+          status: TransactionStatus.APPROVED,
+          gatewayTransactionId: 'gw-123',
+          cardBrand: 'VISA',
+          cardLastFour: '4242',
+          statusMessage: undefined,
+          updatedAt: later,
+        }),
+      );
     });
   });
 
   describe('decline', () => {
     it('moves a PENDING transaction to DECLINED with the reason', () => {
-      const declined = createPending().decline(
-        'gw-123',
-        'Fondos insuficientes',
-        later,
-      );
+      const declined = createCharged().decline('Fondos insuficientes', later);
 
-      expect(declined.status).toBe(TransactionStatus.DECLINED);
-      expect(declined.gatewayTransactionId).toBe('gw-123');
-      expect(declined.statusMessage).toBe('Fondos insuficientes');
-      expect(declined.updatedAt).toBe(later);
+      expect(declined).toEqual(
+        expect.objectContaining({
+          status: TransactionStatus.DECLINED,
+          gatewayTransactionId: 'gw-123',
+          statusMessage: 'Fondos insuficientes',
+          updatedAt: later,
+        }),
+      );
     });
   });
 
   describe('fail', () => {
-    it('moves a PENDING transaction to ERROR with the reason', () => {
-      const failed = createPending().fail('Timeout', 'gw-123', later);
+    it('moves a PENDING transaction to ERROR with the reason and keeps the payment', () => {
+      const failed = createCharged().fail('Timeout', later);
 
-      expect(failed.status).toBe(TransactionStatus.ERROR);
-      expect(failed.gatewayTransactionId).toBe('gw-123');
-      expect(failed.statusMessage).toBe('Timeout');
-      expect(failed.updatedAt).toBe(later);
+      expect(failed).toEqual(
+        expect.objectContaining({
+          status: TransactionStatus.ERROR,
+          gatewayTransactionId: 'gw-123',
+          statusMessage: 'Timeout',
+          updatedAt: later,
+        }),
+      );
     });
 
-    it('works without a provider id when the payment never reached it', () => {
-      const failed = createPending().fail(
-        'Reservation expired',
-        undefined,
-        later,
-      );
+    it('works without a payment when the provider was never reached', () => {
+      const failed = createPending().fail('Reservation expired', later);
 
       expect(failed.status).toBe(TransactionStatus.ERROR);
       expect(failed.gatewayTransactionId).toBeUndefined();
@@ -162,9 +205,9 @@ describe('Transaction', () => {
 
   describe('closing only once', () => {
     const closed = {
-      APPROVED: createPending().approve('gw-1', later),
-      DECLINED: createPending().decline('gw-1', 'Rejected', later),
-      ERROR: createPending().fail('Timeout', 'gw-1', later),
+      APPROVED: createCharged().approve(later),
+      DECLINED: createCharged().decline('Rejected', later),
+      ERROR: createPending().fail('Timeout', later),
     };
 
     it.each(Object.entries(closed))(
@@ -175,13 +218,12 @@ describe('Transaction', () => {
           status as TransactionStatus,
         );
 
-        expect(() => transaction.approve('gw-2', later)).toThrow(expected);
-        expect(() => transaction.decline('gw-2', 'Again', later)).toThrow(
-          expected,
-        );
-        expect(() => transaction.fail('Again', 'gw-2', later)).toThrow(
-          expected,
-        );
+        expect(() => transaction.approve(later)).toThrow(expected);
+        expect(() => transaction.decline('Again', later)).toThrow(expected);
+        expect(() => transaction.fail('Again', later)).toThrow(expected);
+        expect(() =>
+          transaction.attachPayment('gw-2', 'VISA', '4242', later),
+        ).toThrow(expected);
       },
     );
   });
@@ -190,7 +232,7 @@ describe('Transaction', () => {
     it('returns a new transaction and leaves the original unchanged', () => {
       const pending = createPending();
 
-      const approved = pending.approve('gw-123', later);
+      const approved = pending.approve(later);
 
       expect(approved).not.toBe(pending);
       expect(pending.status).toBe(TransactionStatus.PENDING);
@@ -200,7 +242,7 @@ describe('Transaction', () => {
     it('keeps the amounts and dates of the original', () => {
       const pending = createPending();
 
-      const approved = pending.approve('gw-123', later);
+      const approved = pending.approve(later);
 
       expect(approved).toEqual(
         expect.objectContaining({
@@ -217,9 +259,10 @@ describe('Transaction', () => {
       const pending = createPending();
 
       const results = [
-        pending.approve('gw-123'),
-        pending.decline('gw-123', 'Rejected'),
+        pending.approve(),
+        pending.decline('Rejected'),
         pending.fail('Timeout'),
+        pending.attachPayment('gw-123'),
       ];
 
       for (const result of results) {

@@ -1,5 +1,4 @@
 import { DomainError } from '../errors/domain-error';
-import { InsufficientReservedStockError } from '../errors/insufficient-reserved-stock.error';
 import { InsufficientStockError } from '../errors/insufficient-stock.error';
 import { InvalidQuantityError } from '../errors/invalid-quantity.error';
 import { Product } from './product';
@@ -44,71 +43,12 @@ describe('Product', () => {
     });
   });
 
-  describe('confirmReservation', () => {
-    it('removes the units from the reservation when the payment is approved', () => {
-      const product = buildProduct(8, 2).confirmReservation(2, now);
-
-      expect(product.availableStock).toBe(8);
-      expect(product.reservedStock).toBe(0);
-    });
-
-    it('fails when there are not enough reserved units', () => {
-      expect(() => buildProduct(8, 1).confirmReservation(2, now)).toThrow(
-        new InsufficientReservedStockError('p-001', 2, 1),
-      );
-    });
-  });
-
-  describe('releaseReservation', () => {
-    it('returns the units to the available stock when the payment fails', () => {
-      const product = buildProduct(8, 2).releaseReservation(2, now);
-
-      expect(product.availableStock).toBe(10);
-      expect(product.reservedStock).toBe(0);
-    });
-
-    it('fails when there are not enough reserved units', () => {
-      expect(() => buildProduct(8, 1).releaseReservation(2, now)).toThrow(
-        new InsufficientReservedStockError('p-001', 2, 1),
-      );
-    });
-  });
-
-  describe('full flow from the documentation', () => {
-    it('reserves 2 of 10 units and sells them when the payment is approved', () => {
-      const reserved = buildProduct(10, 0).reserve(2, now);
-      const sold = reserved.confirmReservation(2, now);
-
-      expect([sold.availableStock, sold.reservedStock]).toEqual([8, 0]);
-    });
-
-    it('reserves 2 of 10 units and returns them when the payment fails', () => {
-      const reserved = buildProduct(10, 0).reserve(2, now);
-      const released = reserved.releaseReservation(2, now);
-
-      expect([released.availableStock, released.reservedStock]).toEqual([
-        10, 0,
-      ]);
-    });
-  });
-
   describe('quantity validation', () => {
-    it.each([0, -1, 1.5, Number.NaN])(
-      'rejects %p as quantity in every operation',
-      (quantity) => {
-        const product = buildProduct(10, 10);
-
-        expect(() => product.reserve(quantity, now)).toThrow(
-          InvalidQuantityError,
-        );
-        expect(() => product.confirmReservation(quantity, now)).toThrow(
-          InvalidQuantityError,
-        );
-        expect(() => product.releaseReservation(quantity, now)).toThrow(
-          InvalidQuantityError,
-        );
-      },
-    );
+    it.each([0, -1, 1.5, Number.NaN])('rejects %p as quantity', (quantity) => {
+      expect(() => buildProduct(10, 0).reserve(quantity, now)).toThrow(
+        new InvalidQuantityError(quantity),
+      );
+    });
   });
 
   describe('immutability', () => {
@@ -143,17 +83,9 @@ describe('Product', () => {
 
     it('uses the current date when no date is given', () => {
       const before = Date.now();
-      const product = buildProduct(8, 2);
+      const reserved = buildProduct(8, 2).reserve(1);
 
-      const results = [
-        product.reserve(1),
-        product.confirmReservation(1),
-        product.releaseReservation(1),
-      ];
-
-      for (const result of results) {
-        expect(result.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
-      }
+      expect(reserved.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
     });
   });
 

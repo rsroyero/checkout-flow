@@ -24,6 +24,7 @@ backend/src/
 │   ├── errors/
 │   └── ports/
 ├── application/
+│   ├── payment/
 │   └── use-cases/
 ├── infrastructure/
 │   ├── adapters/
@@ -43,6 +44,7 @@ backend/src/
 | `domain/errors` | Errores de negocio |
 | `domain/ports` | Interfaces que el dominio necesita del exterior |
 | `application/use-cases` | Casos de uso que orquestan el dominio y los puertos |
+| `application/payment` | Aplica el resultado de la pasarela a la transacción y su entrega; lo usan los casos de uso de transacciones |
 | `infrastructure/adapters/http` | Adaptador de entrada: controladores y validación de peticiones |
 | `infrastructure/adapters/persistence` | Adaptador de salida: implementación de los repositorios |
 | `infrastructure/adapters/payment-gateway` | Adaptador de salida: integración con la pasarela de pagos |
@@ -66,11 +68,10 @@ Las entidades son inmutables: un método que cambia el estado devuelve una entid
 
 | Método | Regla | Error |
 |---|---|---|
-| `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas | `InsufficientStockError` si no hay suficientes disponibles |
-| `Product.confirmReservation(quantity)` | Pago aprobado: las unidades reservadas se venden | `InsufficientReservedStockError` si no hay suficientes reservadas |
-| `Product.releaseReservation(quantity)` | Pago fallido o reserva vencida: las unidades vuelven a estar disponibles | `InsufficientReservedStockError` si no hay suficientes reservadas |
+| `Product.reserve(quantity)` | Aparta unidades: pasan de disponibles a reservadas. Confirmar o liberar la reserva lo hace el repositorio al cerrar la transacción | `InsufficientStockError` si no hay suficientes disponibles; `InvalidQuantityError` si la cantidad no es un entero positivo |
 | `Transaction.create(...)` | Crea la transacción en `PENDING`, copia el precio del producto y calcula el total (precio × cantidad + tarifa base + envío) y el vencimiento de la reserva | |
-| `Transaction.approve(...)` | Pago aprobado: pasa a `APPROVED` | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Transaction.attachPayment(...)` | Guarda el id del cobro en la pasarela y los datos de la tarjeta (franquicia y últimos 4); sigue en `PENDING` | `TransactionNotPendingError` si ya no está en `PENDING` |
+| `Transaction.approve()` | Pago aprobado: pasa a `APPROVED`, con el cobro ya guardado por `attachPayment` | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Transaction.decline(...)` | Pago rechazado: pasa a `DECLINED` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Transaction.fail(...)` | Error en el pago o reserva vencida: pasa a `ERROR` con el motivo | `TransactionNotPendingError` si ya no está en `PENDING` |
 | `Delivery.create(...)` | Crea la entrega en `PENDING` | |
@@ -89,10 +90,39 @@ En `domain/ports/`: interfaces que el dominio necesita del exterior, cada una co
 |---|---|
 | `ProductRepository` (`PRODUCT_REPOSITORY`) | `findAll()`, `findById(id)` |
 | `CustomerRepository` (`CUSTOMER_REPOSITORY`) | `findByEmail(email)`, `save(customer)` |
-| `TransactionRepository` (`TRANSACTION_REPOSITORY`) | `create(transaction, delivery)`, `close(transaction, delivery)`, `findById(id)`, `findExpiredPending(now)` |
+| `TransactionRepository` (`TRANSACTION_REPOSITORY`) | `create(transaction, delivery)`, `close(transaction, delivery)`, `savePayment(transaction)`, `findById(id)`, `findExpiredPending(now)` |
 | `PaymentGateway` (`PAYMENT_GATEWAY`) | `createPayment(transaction, cardToken)`, `findPayment(gatewayTransactionId)` |
+| `IdGenerator` (`ID_GENERATOR`) | `generate()` |
 
-`create` y `close` guardan la transacción, su entrega y el stock del producto en una sola operación atómica.
+`create` y `close` guardan la transacción, su entrega y el stock del producto en una sola operación atómica. `savePayment` guarda los datos del cobro de una transacción pendiente, sin tocar el stock.
+
+## Casos de uso
+
+En `application/use-cases/`, uno por archivo. Son clases sin decoradores que reciben los puertos por constructor y exponen un único método `execute`.
+
+| Caso de uso | Qué hace | Error |
+|---|---|---|
+| `ListProductsUseCase` | Devuelve el catálogo | |
+| `GetProductUseCase` | Devuelve un producto por id | `ProductNotFoundError` si no existe |
+| `CreateTransactionUseCase` | Crea la compra y la cobra (ver abajo) | `ProductNotFoundError`, `InvalidQuantityError`, `InsufficientStockError` |
+| `GetTransactionUseCase` | Devuelve la transacción con su entrega. Si sigue `PENDING` con un cobro, consulta la pasarela y, si ya hay resultado, la cierra como en la tabla de abajo | `TransactionNotFoundError` si no existe |
+| `ExpirePendingTransactionsUseCase` | Revisa las transacciones `PENDING` con la reserva vencida. Sin cobro, las pasa a `ERROR` y libera el stock; con cobro, aplica el resultado de la pasarela, o las deja reservadas si aún no lo hay. Devuelve las cerradas y los ids que no se pudieron cerrar | |
+
+`CreateTransactionUseCase` recibe el producto, la cantidad, los datos del cliente y de la entrega y el token de la tarjeta. La tarifa base, el costo de envío y los minutos de reserva llegan por constructor (`CheckoutSettings`).
+
+1. Valida que el producto exista y tenga stock.
+2. Crea el cliente o actualiza su contacto (se busca por email).
+3. Crea la transacción y la entrega en `PENDING`, y las guarda reservando el stock.
+4. Cobra con la pasarela de pagos y aplica el resultado:
+
+| Resultado de la pasarela | Transacción | Entrega | Stock |
+|---|---|---|---|
+| `APPROVED` | `APPROVED` | `ASSIGNED` | Se vende |
+| `DECLINED` | `DECLINED` | `CANCELLED` | Se libera |
+| `ERROR` o la pasarela no responde | `ERROR` | `CANCELLED` | Se libera |
+| `PENDING` | `PENDING`, con el id del cobro | `PENDING` | Sigue reservado |
+
+Un pago rechazado o fallido no lanza un error: el caso de uso devuelve la transacción con su estado.
 
 ## Errores del dominio
 
