@@ -6,6 +6,17 @@ import { Product } from './product';
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 
+type TransactionChanges = Partial<
+  Pick<
+    Transaction,
+    | 'status'
+    | 'gatewayTransactionId'
+    | 'statusMessage'
+    | 'cardBrand'
+    | 'cardLastFour'
+  >
+>;
+
 export class Transaction {
   constructor(
     readonly id: string,
@@ -63,11 +74,21 @@ export class Transaction {
     );
   }
 
+  attachPayment(
+    gatewayTransactionId: string,
+    cardBrand?: string,
+    cardLastFour?: string,
+    now: Date = new Date(),
+  ): Transaction {
+    return this.withChanges(
+      { gatewayTransactionId, cardBrand, cardLastFour },
+      now,
+    );
+  }
+
   approve(gatewayTransactionId: string, now: Date = new Date()): Transaction {
-    return this.close(
-      TransactionStatus.APPROVED,
-      gatewayTransactionId,
-      undefined,
+    return this.withChanges(
+      { status: TransactionStatus.APPROVED, gatewayTransactionId },
       now,
     );
   }
@@ -77,10 +98,12 @@ export class Transaction {
     statusMessage: string,
     now: Date = new Date(),
   ): Transaction {
-    return this.close(
-      TransactionStatus.DECLINED,
-      gatewayTransactionId,
-      statusMessage,
+    return this.withChanges(
+      {
+        status: TransactionStatus.DECLINED,
+        gatewayTransactionId,
+        statusMessage,
+      },
       now,
     );
   }
@@ -90,26 +113,19 @@ export class Transaction {
     gatewayTransactionId?: string,
     now: Date = new Date(),
   ): Transaction {
-    return this.close(
-      TransactionStatus.ERROR,
-      gatewayTransactionId ?? this.gatewayTransactionId,
-      statusMessage,
+    return this.withChanges(
+      { status: TransactionStatus.ERROR, gatewayTransactionId, statusMessage },
       now,
     );
   }
 
-  private close(
-    status: TransactionStatus,
-    gatewayTransactionId: string | undefined,
-    statusMessage: string | undefined,
-    now: Date,
-  ): Transaction {
+  private withChanges(changes: TransactionChanges, now: Date): Transaction {
     if (this.status !== TransactionStatus.PENDING) {
       throw new TransactionNotPendingError(this.id, this.status);
     }
     return new Transaction(
       this.id,
-      status,
+      changes.status ?? this.status,
       this.productId,
       this.customerId,
       this.customerEmail,
@@ -123,10 +139,10 @@ export class Transaction {
       this.expiresAt,
       this.createdAt,
       now,
-      this.cardBrand,
-      this.cardLastFour,
-      gatewayTransactionId,
-      statusMessage,
+      changes.cardBrand ?? this.cardBrand,
+      changes.cardLastFour ?? this.cardLastFour,
+      changes.gatewayTransactionId ?? this.gatewayTransactionId,
+      changes.statusMessage ?? this.statusMessage,
     );
   }
 }

@@ -112,6 +112,62 @@ describe('Transaction', () => {
     });
   });
 
+  describe('attachPayment', () => {
+    it('stores the payment data and keeps the transaction PENDING', () => {
+      const withPayment = createPending().attachPayment(
+        'gw-123',
+        'VISA',
+        '4242',
+        later,
+      );
+
+      expect(withPayment).toEqual(
+        expect.objectContaining({
+          status: TransactionStatus.PENDING,
+          gatewayTransactionId: 'gw-123',
+          cardBrand: 'VISA',
+          cardLastFour: '4242',
+          updatedAt: later,
+        }),
+      );
+    });
+
+    it('allows a payment without card data', () => {
+      const withPayment = createPending().attachPayment(
+        'gw-123',
+        undefined,
+        undefined,
+        later,
+      );
+
+      expect(withPayment.gatewayTransactionId).toBe('gw-123');
+      expect(withPayment.cardBrand).toBeUndefined();
+      expect(withPayment.cardLastFour).toBeUndefined();
+    });
+
+    it('keeps the payment data when the transaction is closed later', () => {
+      const approved = createPending()
+        .attachPayment('gw-123', 'VISA', '4242', later)
+        .approve('gw-123', later);
+
+      expect(approved).toEqual(
+        expect.objectContaining({
+          status: TransactionStatus.APPROVED,
+          cardBrand: 'VISA',
+          cardLastFour: '4242',
+        }),
+      );
+    });
+
+    it('keeps the provider id when it fails without one', () => {
+      const failed = createPending()
+        .attachPayment('gw-123', 'VISA', '4242', later)
+        .fail('Reservation expired', undefined, later);
+
+      expect(failed.gatewayTransactionId).toBe('gw-123');
+    });
+  });
+
   describe('approve', () => {
     it('moves a PENDING transaction to APPROVED with the provider id', () => {
       const approved = createPending().approve('gw-123', later);
@@ -182,6 +238,9 @@ describe('Transaction', () => {
         expect(() => transaction.fail('Again', 'gw-2', later)).toThrow(
           expected,
         );
+        expect(() =>
+          transaction.attachPayment('gw-2', 'VISA', '4242', later),
+        ).toThrow(expected);
       },
     );
   });
@@ -220,6 +279,7 @@ describe('Transaction', () => {
         pending.approve('gw-123'),
         pending.decline('gw-123', 'Rejected'),
         pending.fail('Timeout'),
+        pending.attachPayment('gw-123'),
       ];
 
       for (const result of results) {
