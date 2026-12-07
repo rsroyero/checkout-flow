@@ -49,7 +49,8 @@ backend/src/
 | `application/payment` | Aplica el resultado de la pasarela a la transacción y su entrega; lo usan los casos de uso de transacciones |
 | `infrastructure/adapters/http` | Adaptador de entrada: controladores y validación de peticiones |
 | `infrastructure/adapters/persistence` | Adaptador de salida: implementación de los repositorios y productos de ejemplo (`products.seed.ts`) |
-| `infrastructure/adapters/persistence/in-memory` | Repositorios en memoria, para desarrollo local y pruebas e2e |
+| `infrastructure/adapters/persistence/dynamodb` | Repositorios en DynamoDB, mapeo entre entidades e ítems y carga inicial de productos |
+| `infrastructure/adapters/persistence/in-memory` | Repositorios en memoria, para desarrollo local y pruebas |
 | `infrastructure/adapters/payment-gateway` | Adaptador de salida: integración con la pasarela de pagos |
 | `infrastructure/adapters/id-generator` | Adaptador de salida: genera ids con UUID v4 (`crypto.randomUUID`) |
 | `infrastructure/config` | Configuración y variables de entorno |
@@ -130,15 +131,22 @@ Un pago rechazado o fallido no lanza un error: el caso de uso devuelve la transa
 
 ## Adaptadores
 
-| Puerto | Adaptador |
-|---|---|
-| `ProductRepository` | `InMemoryProductRepository`, cargado con los productos de `products.seed.ts` |
-| `CustomerRepository` | `InMemoryCustomerRepository` |
-| `TransactionRepository` | `InMemoryTransactionRepository`: reserva, vende o libera el stock en la misma operación que guarda la transacción |
-| `IdGenerator` | `UuidIdGenerator` |
-| `PaymentGateway` | `HttpPaymentGateway` (ver abajo) |
+| Puerto | Adaptador con `PERSISTENCE=dynamodb` | Adaptador con `PERSISTENCE=memory` |
+|---|---|---|
+| `ProductRepository` | `DynamoDbProductRepository` | `InMemoryProductRepository`, cargado con `products.seed.ts` |
+| `CustomerRepository` | `DynamoDbCustomerRepository` | `InMemoryCustomerRepository` |
+| `TransactionRepository` | `DynamoDbTransactionRepository` | `InMemoryTransactionRepository` |
+| `IdGenerator` | `UuidIdGenerator` | |
+| `PaymentGateway` | `HttpPaymentGateway` (ver abajo) | |
 
-Los repositorios en memoria pierden los datos al reiniciar: sirven para desarrollo local y pruebas e2e, no para producción.
+`persistence.providers.ts` enlaza los puertos de los repositorios según `PERSISTENCE`. Los repositorios en memoria pierden los datos al reiniciar: sirven para desarrollo local y pruebas, y la configuración los rechaza con `NODE_ENV=production`.
+
+Los repositorios no deciden nada del negocio: el stock nuevo lo calcula `Product` (`reserve` al crear la transacción, `closeReservation` al cerrarla) y el adaptador solo lo guarda. En DynamoDB:
+
+- Crear y cerrar una transacción escribe el producto, la transacción y la entrega en un solo `TransactWriteItems`.
+- **Concurrencia optimista:** la actualización del producto lleva la condición `availableStock` y `reservedStock` iguales a los leídos. Si otra compra los cambió antes, DynamoDB cancela todo, el repositorio vuelve a leer el producto y el dominio recalcula; hasta 3 intentos. Así dos compras simultáneas nunca venden la misma unidad.
+- Cerrar la transacción o guardar el pago lleva la condición `status = PENDING`: si ya se cerró, falla con `TransactionNotPendingError` y el stock no se toca dos veces.
+- Solo los ítems `PENDING` llevan `pendingStatus`, por lo que `pending-expiration-index` es un índice disperso.
 
 `HttpPaymentGateway` usa la API REST de la pasarela de pagos:
 

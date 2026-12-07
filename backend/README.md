@@ -17,6 +17,15 @@ npm install
 
 Copia `.env.example` a `.env` y completa la URL del sandbox y las llaves de la pasarela de pagos. `.env` está ignorado por git: las llaves nunca se versionan.
 
+`PERSISTENCE` elige dónde se guardan los datos:
+
+- `memory`: en memoria, con 3 productos de ejemplo. Para desarrollo local; se pierde al reiniciar y no se permite con `NODE_ENV=production`.
+- `dynamodb`: en las tablas de `DYNAMODB_*_TABLE`, con las credenciales y la región de AWS del entorno. Para cargar los productos (solo inserta los que no existen):
+
+  ```bash
+  npm run build && npm run seed
+  ```
+
 ## Ejecución
 
 ```bash
@@ -34,7 +43,7 @@ npm run test:watch   # pruebas unitarias en modo observación, sin cobertura
 
 `npm test` muestra cada prueba, la tabla de cobertura por archivo y un resumen. **Falla si la cobertura global baja de 90 %** en sentencias, ramas, funciones o líneas. El reporte HTML queda en `coverage/lcov-report/index.html`.
 
-`main.ts` y los módulos de NestJS (`*.module.ts`) no cuentan en la cobertura, porque solo conectan la aplicación. La API completa se prueba con Supertest en `src/app.spec.ts`, con la pasarela de pagos simulada.
+`main.ts`, `seed.ts`, los módulos de NestJS (`*.module.ts`) y los datos de prueba (`*.fixtures.ts`) no cuentan en la cobertura. Los repositorios de DynamoDB se prueban con el SDK simulado (`aws-sdk-client-mock`). La API completa se prueba con Supertest en `src/app.spec.ts`, con la pasarela de pagos simulada.
 
 ## API
 
@@ -76,13 +85,15 @@ backend/
 │   │   ├── adapters/
 │   │   │   ├── http/           Adaptador de entrada (controladores)
 │   │   │   ├── persistence/    Adaptador de salida (repositorios y productos de ejemplo)
-│   │   │   │   └── in-memory/  Repositorios en memoria (desarrollo local y e2e)
+│   │   │   │   ├── dynamodb/   Repositorios en DynamoDB y carga de productos
+│   │   │   │   └── in-memory/  Repositorios en memoria (desarrollo local y pruebas)
 │   │   │   ├── payment-gateway/ Adaptador de salida (pasarela de pagos)
 │   │   │   └── id-generator/   Adaptador de salida (ids con UUID)
 │   │   └── config/             Configuración
 │   ├── shared/                 Utilidades transversales
 │   ├── app.module.ts           Módulo raíz: enlaza puertos, adaptadores y casos de uso
-│   └── main.ts                 Punto de entrada: carga .env, configura la API y escucha en PORT
+│   ├── main.ts                 Punto de entrada: carga .env, configura la API y escucha en PORT
+│   └── seed.ts                 Carga los productos en la tabla de DynamoDB (npm run seed)
 ├── .env.example                Variables de entorno necesarias (sin valores secretos)
 ├── eslint.config.mjs
 ├── nest-cli.json

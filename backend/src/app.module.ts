@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { DynamicModule, Module } from '@nestjs/common';
 import { CreateTransactionUseCase } from './application/use-cases/create-transaction.use-case';
 import { GetProductUseCase } from './application/use-cases/get-product.use-case';
 import { GetTransactionUseCase } from './application/use-cases/get-transaction.use-case';
@@ -25,88 +25,70 @@ import { ProductsController } from './infrastructure/adapters/http/products.cont
 import { TransactionsController } from './infrastructure/adapters/http/transactions.controller';
 import { UuidIdGenerator } from './infrastructure/adapters/id-generator/uuid-id-generator';
 import { HttpPaymentGateway } from './infrastructure/adapters/payment-gateway/http-payment-gateway';
-import { InMemoryCustomerRepository } from './infrastructure/adapters/persistence/in-memory/in-memory-customer.repository';
-import { InMemoryProductRepository } from './infrastructure/adapters/persistence/in-memory/in-memory-product.repository';
-import { InMemoryTransactionRepository } from './infrastructure/adapters/persistence/in-memory/in-memory-transaction.repository';
-import { seedProducts } from './infrastructure/adapters/persistence/products.seed';
-import {
-  APP_CONFIG,
-  AppConfig,
-  loadConfig,
-} from './infrastructure/config/app-config';
+import { persistenceProviders } from './infrastructure/adapters/persistence/persistence.providers';
+import { APP_CONFIG, AppConfig } from './infrastructure/config/app-config';
 
-@Module({
-  controllers: [ProductsController, TransactionsController, FeesController],
-  providers: [
-    { provide: APP_CONFIG, useFactory: () => loadConfig(process.env) },
+@Module({})
+export class AppModule {
+  static register(config: AppConfig): DynamicModule {
+    return {
+      module: AppModule,
+      controllers: [ProductsController, TransactionsController, FeesController],
+      providers: [
+        { provide: APP_CONFIG, useValue: config },
+        ...persistenceProviders(config.persistence),
+        {
+          provide: PAYMENT_GATEWAY,
+          useFactory: () => new HttpPaymentGateway(config.paymentGateway),
+        },
+        { provide: ID_GENERATOR, useClass: UuidIdGenerator },
 
-    {
-      provide: InMemoryProductRepository,
-      useFactory: () => new InMemoryProductRepository(seedProducts()),
-    },
-    { provide: PRODUCT_REPOSITORY, useExisting: InMemoryProductRepository },
-    { provide: CUSTOMER_REPOSITORY, useClass: InMemoryCustomerRepository },
-    {
-      provide: TRANSACTION_REPOSITORY,
-      useFactory: (products: InMemoryProductRepository) =>
-        new InMemoryTransactionRepository(products),
-      inject: [InMemoryProductRepository],
-    },
-    {
-      provide: PAYMENT_GATEWAY,
-      useFactory: (config: AppConfig) =>
-        new HttpPaymentGateway(config.paymentGateway),
-      inject: [APP_CONFIG],
-    },
-    { provide: ID_GENERATOR, useClass: UuidIdGenerator },
-
-    {
-      provide: ListProductsUseCase,
-      useFactory: (products: ProductRepository) =>
-        new ListProductsUseCase(products),
-      inject: [PRODUCT_REPOSITORY],
-    },
-    {
-      provide: GetProductUseCase,
-      useFactory: (products: ProductRepository) =>
-        new GetProductUseCase(products),
-      inject: [PRODUCT_REPOSITORY],
-    },
-    {
-      provide: CreateTransactionUseCase,
-      useFactory: (
-        products: ProductRepository,
-        customers: CustomerRepository,
-        transactions: TransactionRepository,
-        paymentGateway: PaymentGateway,
-        idGenerator: IdGenerator,
-        config: AppConfig,
-      ) =>
-        new CreateTransactionUseCase(
-          products,
-          customers,
-          transactions,
-          paymentGateway,
-          idGenerator,
-          config.checkout,
-        ),
-      inject: [
-        PRODUCT_REPOSITORY,
-        CUSTOMER_REPOSITORY,
-        TRANSACTION_REPOSITORY,
-        PAYMENT_GATEWAY,
-        ID_GENERATOR,
-        APP_CONFIG,
+        {
+          provide: ListProductsUseCase,
+          useFactory: (products: ProductRepository) =>
+            new ListProductsUseCase(products),
+          inject: [PRODUCT_REPOSITORY],
+        },
+        {
+          provide: GetProductUseCase,
+          useFactory: (products: ProductRepository) =>
+            new GetProductUseCase(products),
+          inject: [PRODUCT_REPOSITORY],
+        },
+        {
+          provide: CreateTransactionUseCase,
+          useFactory: (
+            products: ProductRepository,
+            customers: CustomerRepository,
+            transactions: TransactionRepository,
+            paymentGateway: PaymentGateway,
+            idGenerator: IdGenerator,
+          ) =>
+            new CreateTransactionUseCase(
+              products,
+              customers,
+              transactions,
+              paymentGateway,
+              idGenerator,
+              config.checkout,
+            ),
+          inject: [
+            PRODUCT_REPOSITORY,
+            CUSTOMER_REPOSITORY,
+            TRANSACTION_REPOSITORY,
+            PAYMENT_GATEWAY,
+            ID_GENERATOR,
+          ],
+        },
+        {
+          provide: GetTransactionUseCase,
+          useFactory: (
+            transactions: TransactionRepository,
+            paymentGateway: PaymentGateway,
+          ) => new GetTransactionUseCase(transactions, paymentGateway),
+          inject: [TRANSACTION_REPOSITORY, PAYMENT_GATEWAY],
+        },
       ],
-    },
-    {
-      provide: GetTransactionUseCase,
-      useFactory: (
-        transactions: TransactionRepository,
-        paymentGateway: PaymentGateway,
-      ) => new GetTransactionUseCase(transactions, paymentGateway),
-      inject: [TRANSACTION_REPOSITORY, PAYMENT_GATEWAY],
-    },
-  ],
-})
-export class AppModule {}
+    };
+  }
+}
