@@ -1,6 +1,6 @@
 # checkout-flow · frontend
 
-Aplicación web (SPA) del flujo de checkout, construida con [React](https://react.dev/) 19, TypeScript y [Vite](https://vite.dev/).
+Aplicación web (SPA) del flujo de checkout, construida con [React](https://react.dev/) 19, [Redux Toolkit](https://redux-toolkit.js.org/), TypeScript y [Vite](https://vite.dev/).
 
 ## Requisitos
 
@@ -39,16 +39,24 @@ npm run lint         # oxlint
 npm run format       # Prettier
 ```
 
+## Arquitectura
+
+Flux con Redux Toolkit, organizada por funcionalidades. El detalle está en [docs/arquitectura-frontend.md](../docs/arquitectura-frontend.md).
+
 ## Estructura
 
 ```
 frontend/
 ├── public/                 Archivos estáticos servidos tal cual
 ├── src/
+│   ├── app/                Store de Redux (store.ts) y hooks tipados (hooks.ts)
+│   ├── features/           Una carpeta por funcionalidad: slice, componentes y pruebas
+│   ├── services/           Clientes del backend y de la pasarela de pagos
+│   ├── shared/             Componentes y funciones reutilizables
 │   ├── assets/             Imágenes del ejemplo de Vite
 │   ├── App.tsx             Componente de ejemplo generado por Vite
 │   ├── App.spec.tsx        Prueba unitaria de ejemplo
-│   ├── main.tsx            Punto de entrada: monta la aplicación en #root
+│   ├── main.tsx            Punto de entrada: crea el store y monta la aplicación en #root
 │   └── setup-tests.ts      Configuración de las pruebas (matchers de jest-dom)
 ├── test/
 │   └── asset-stub.cjs      Reemplaza CSS e imágenes al ejecutar las pruebas

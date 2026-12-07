@@ -18,7 +18,7 @@ checkout-flow/
 | Capa | Tecnología |
 |---|---|
 | Backend | NestJS 11 + TypeScript |
-| Frontend | React 19 + TypeScript + Vite |
+| Frontend | React 19 + Redux Toolkit + TypeScript + Vite |
 | Tests | Jest (backend: Supertest; frontend: Testing Library) |
 | Calidad de código | ESLint + Prettier (backend), oxlint + Prettier (frontend) |
 
@@ -27,6 +27,8 @@ Detalle y versiones en [docs/tecnologias.md](docs/tecnologias.md).
 ## Arquitectura
 
 El backend está organizado con arquitectura hexagonal (puertos y adaptadores). Detalle en [docs/arquitectura.md](docs/arquitectura.md).
+
+El frontend sigue la arquitectura Flux con Redux Toolkit, organizado por funcionalidades. Detalle en [docs/arquitectura-frontend.md](docs/arquitectura-frontend.md).
 
 Verificación de la regla de dependencias:
 

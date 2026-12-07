@@ -19,6 +19,7 @@
 | Tecnología | Versión | Uso |
 |---|---|---|
 | [React](https://react.dev/) | 19 | Interfaz de usuario (SPA) |
+| [Redux Toolkit](https://redux-toolkit.js.org/) | 2 | Estado global con la arquitectura Flux (con `react-redux` 9) |
 | [TypeScript](https://www.typescriptlang.org/) | 7 | Tipado estático, con modo estricto (`"strict": true`) |
 | [Vite](https://vite.dev/) | 8 | Servidor de desarrollo y compilación |
 

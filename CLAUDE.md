@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando con tarjeta de crédito. Contiene el backend (`backend/`, NestJS 11 + TypeScript), el frontend (`frontend/`, React 19 + TypeScript 7 + Vite) y la documentación (`docs/`, en español).
+Monorepo `checkout-flow`: aplicación fullstack para comprar un producto pagando con tarjeta de crédito. Contiene el backend (`backend/`, NestJS 11 + TypeScript), el frontend (`frontend/`, React 19 + Redux Toolkit + TypeScript 7 + Vite) y la documentación (`docs/`, en español).
 
 ## Comandos (desde `backend/`)
 
@@ -30,6 +30,8 @@ npx jest src/ruta/archivo.spec.tsx    # una sola prueba por archivo
 ```
 
 Las pruebas del frontend usan `@swc/jest` y no `ts-jest`, porque TypeScript 7 (compilador nativo) no ofrece la API que ts-jest necesita. CSS e imágenes se reemplazan en las pruebas por `test/asset-stub.cjs`.
+
+Arquitectura del frontend (`docs/arquitectura-frontend.md`): Flux con Redux Toolkit. `src/app/` tiene el store (`makeStore`, `combineSlices`) y los hooks tipados `useAppDispatch`/`useAppSelector` (los únicos que usan los componentes); `src/features/<nombre>/` agrupa slice, thunks, componentes y pruebas; `src/services/` habla con el backend y la pasarela, sin React ni Redux, y solo lo llaman los thunks; `src/shared/` no importa nada del proyecto.
 
 Verificador de arquitectura (desde la raíz del repo):
 
