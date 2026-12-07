@@ -30,7 +30,9 @@ backend/src/
 │   ├── adapters/
 │   │   ├── http/
 │   │   ├── persistence/
-│   │   └── payment-gateway/
+│   │   │   └── in-memory/
+│   │   ├── payment-gateway/
+│   │   └── id-generator/
 │   └── config/
 ├── shared/
 ├── app.module.ts
@@ -46,8 +48,10 @@ backend/src/
 | `application/use-cases` | Casos de uso que orquestan el dominio y los puertos |
 | `application/payment` | Aplica el resultado de la pasarela a la transacción y su entrega; lo usan los casos de uso de transacciones |
 | `infrastructure/adapters/http` | Adaptador de entrada: controladores y validación de peticiones |
-| `infrastructure/adapters/persistence` | Adaptador de salida: implementación de los repositorios |
+| `infrastructure/adapters/persistence` | Adaptador de salida: implementación de los repositorios y productos de ejemplo (`products.seed.ts`) |
+| `infrastructure/adapters/persistence/in-memory` | Repositorios en memoria, para desarrollo local y pruebas e2e |
 | `infrastructure/adapters/payment-gateway` | Adaptador de salida: integración con la pasarela de pagos |
+| `infrastructure/adapters/id-generator` | Adaptador de salida: genera ids con UUID v4 (`crypto.randomUUID`) |
 | `infrastructure/config` | Configuración y variables de entorno |
 | `shared` | Utilidades transversales sin conocimiento del negocio |
 | `app.module.ts` | Módulo raíz de NestJS |
@@ -123,6 +127,25 @@ En `application/use-cases/`, uno por archivo. Son clases sin decoradores que rec
 | `PENDING` | `PENDING`, con el id del cobro | `PENDING` | Sigue reservado |
 
 Un pago rechazado o fallido no lanza un error: el caso de uso devuelve la transacción con su estado.
+
+## Adaptadores
+
+| Puerto | Adaptador |
+|---|---|
+| `ProductRepository` | `InMemoryProductRepository`, cargado con los productos de `products.seed.ts` |
+| `CustomerRepository` | `InMemoryCustomerRepository` |
+| `TransactionRepository` | `InMemoryTransactionRepository`: reserva, vende o libera el stock en la misma operación que guarda la transacción |
+| `IdGenerator` | `UuidIdGenerator` |
+| `PaymentGateway` | `HttpPaymentGateway` (ver abajo) |
+
+Los repositorios en memoria pierden los datos al reiniciar: sirven para desarrollo local y pruebas e2e, no para producción.
+
+`HttpPaymentGateway` usa la API REST de la pasarela de pagos:
+
+- `createPayment` lee los tokens de aceptación del comercio (términos y tratamiento de datos personales) con la llave pública. Luego crea el cobro con la llave privada: tarjeta tokenizada, una cuota, referencia igual al id de la transacción y firma de integridad SHA-256 de referencia + monto + moneda + secreto de integridad.
+- `findPayment` consulta el cobro con la llave privada.
+- Estados: `VOIDED` se trata como `DECLINED`, y un estado desconocido como `ERROR`. Cada petición tiene un límite de 10 segundos; una respuesta con error HTTP lanza `PaymentGatewayRequestError`.
+- La URL y las llaves se leen del entorno (`backend/.env`, ignorado por git; nombres en `backend/.env.example`).
 
 ## Errores del dominio
 

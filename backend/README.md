@@ -13,6 +13,10 @@ API REST del flujo de checkout, construida con [NestJS](https://nestjs.com/) 11 
 npm install
 ```
 
+## Configuración
+
+Copia `.env.example` a `.env` y completa la URL del sandbox y las llaves de la pasarela de pagos. `.env` está ignorado por git: las llaves nunca se versionan.
+
 ## Ejecución
 
 ```bash
@@ -26,12 +30,25 @@ npm run start:prod   # ejecuta la versión compilada
 ```bash
 npm test             # pruebas unitarias (Jest) con cobertura
 npm run test:watch   # pruebas unitarias en modo observación, sin cobertura
-npm run test:e2e     # pruebas end-to-end (Jest + Supertest)
 ```
 
 `npm test` muestra cada prueba, la tabla de cobertura por archivo y un resumen. **Falla si la cobertura global baja de 90 %** en sentencias, ramas, funciones o líneas. El reporte HTML queda en `coverage/lcov-report/index.html`.
 
-`main.ts` y los módulos de NestJS (`*.module.ts`) no cuentan en la cobertura, porque solo conectan la aplicación.
+`main.ts` y los módulos de NestJS (`*.module.ts`) no cuentan en la cobertura, porque solo conectan la aplicación. La API completa se prueba con Supertest en `src/app.spec.ts`, con la pasarela de pagos simulada.
+
+## API
+
+Documentación Swagger en `http://localhost:3000/docs`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/products` | Catálogo con el stock disponible |
+| GET | `/products/:id` | Un producto |
+| GET | `/fees` | Tarifa base y costo de envío |
+| POST | `/transactions` | Crea la transacción (cliente y entrega incluidos), reserva el stock y cobra con el token de la tarjeta |
+| GET | `/transactions/:id` | Transacción con su entrega; si sigue `PENDING`, consulta el resultado en la pasarela |
+
+Errores: 400 datos inválidos, 404 no existe, 409 sin stock, 502 la pasarela no responde, 500 error inesperado (sin detalles).
 
 ## Calidad de código
 
@@ -58,18 +75,15 @@ backend/
 │   ├── infrastructure/
 │   │   ├── adapters/
 │   │   │   ├── http/           Adaptador de entrada (controladores)
-│   │   │   ├── persistence/    Adaptador de salida (repositorios)
-│   │   │   └── payment-gateway/ Adaptador de salida (pasarela de pagos)
+│   │   │   ├── persistence/    Adaptador de salida (repositorios y productos de ejemplo)
+│   │   │   │   └── in-memory/  Repositorios en memoria (desarrollo local y e2e)
+│   │   │   ├── payment-gateway/ Adaptador de salida (pasarela de pagos)
+│   │   │   └── id-generator/   Adaptador de salida (ids con UUID)
 │   │   └── config/             Configuración
 │   ├── shared/                 Utilidades transversales
-│   ├── app.controller.ts       Controlador de ejemplo generado por Nest
-│   ├── app.controller.spec.ts  Prueba unitaria de ejemplo
-│   ├── app.module.ts           Módulo raíz
-│   ├── app.service.ts          Servicio de ejemplo
-│   └── main.ts                 Punto de entrada (puerto PORT o 3000)
-├── test/
-│   ├── app.e2e-spec.ts         Prueba e2e de ejemplo
-│   └── jest-e2e.json           Configuración de Jest para e2e
+│   ├── app.module.ts           Módulo raíz: enlaza puertos, adaptadores y casos de uso
+│   └── main.ts                 Punto de entrada: carga .env, configura la API y escucha en PORT
+├── .env.example                Variables de entorno necesarias (sin valores secretos)
 ├── eslint.config.mjs
 ├── nest-cli.json
 ├── tsconfig.json

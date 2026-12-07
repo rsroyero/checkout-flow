@@ -25,3 +25,4 @@ Thumbs.db
 # Claude Code (configuración personal)
 .claude/settings.local.json
 .claude/*.local
+CLAUDE.local.md
