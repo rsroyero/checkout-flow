@@ -43,6 +43,10 @@ npm run lint         # oxlint
 npm run format       # Prettier
 ```
 
+## Despliegue
+
+Se publica en un bucket S3 privado servido por CloudFront, junto con el backend: `npm run deploy` desde `backend/` compila el frontend con la URL de la API desplegada y lo sube. Detalle en [backend/README.md](../backend/README.md#despliegue-en-aws).
+
 ## Arquitectura
 
 Flux con Redux Toolkit, organizada por funcionalidades. El detalle está en [docs/arquitectura-frontend.md](../docs/arquitectura-frontend.md).
