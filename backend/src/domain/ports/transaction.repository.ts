@@ -15,6 +15,9 @@ export interface TransactionRepository {
   /** Confirms or releases the stock atomically. Throws TransactionNotPendingError. */
   close(transaction: Transaction, delivery: Delivery): Promise<void>;
 
+  /** Keeps the stock unchanged. Throws TransactionNotPendingError. */
+  savePayment(transaction: Transaction): Promise<void>;
+
   findById(id: string): Promise<TransactionWithDelivery | null>;
-  findExpiredPending(now: Date): Promise<Transaction[]>;
+  findExpiredPending(now: Date): Promise<TransactionWithDelivery[]>;
 }
