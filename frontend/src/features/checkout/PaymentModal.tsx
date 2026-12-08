@@ -74,9 +74,15 @@ export function PaymentModal() {
     const found = validatePaymentForm(values);
     setSubmitted(true);
     setErrors(found);
-    if (Object.keys(found).length === 0) {
-      void dispatch(submitPaymentDetails(toPaymentDetails(values)));
+    const firstInvalid = [...event.currentTarget.elements].find(
+      (element): element is HTMLInputElement =>
+        element instanceof HTMLInputElement && element.name in found,
+    );
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
     }
+    void dispatch(submitPaymentDetails(toPaymentDetails(values)));
   };
 
   const field = (name: keyof PaymentFormValues) => ({

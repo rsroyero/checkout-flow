@@ -10,10 +10,12 @@ export type RootState = ReturnType<typeof rootReducer>;
 export const makeStore = (
   services: Services,
   preloadedState?: Partial<RootState>,
+  devTools = false,
 ) =>
   configureStore({
     reducer: rootReducer,
     preloadedState,
+    devTools,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({ thunk: { extraArgument: services } }),
   });

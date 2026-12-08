@@ -86,6 +86,26 @@ describe('PaymentModal', () => {
     );
   });
 
+  it('moves the focus to the first field with an error', async () => {
+    renderModal();
+    await userEvent.type(
+      screen.getByLabelText('Número de la tarjeta'),
+      '4242424242424242',
+    );
+    await userEvent.type(screen.getByLabelText('Vencimiento'), '1229');
+    await userEvent.type(screen.getByLabelText('CVC'), '123');
+    await userEvent.type(
+      screen.getByLabelText('Nombre en la tarjeta'),
+      'Ana Gomez',
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Continuar al resumen' }),
+    );
+
+    expect(screen.getByLabelText('Nombre completo')).toHaveFocus();
+  });
+
   it('tokenizes the card and moves to the summary', async () => {
     const { store, services } = renderModal();
 

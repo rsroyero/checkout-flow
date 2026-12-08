@@ -5,7 +5,7 @@ Lineamientos de seguridad del proyecto, basados en PCI DSS v4.0.1 y OWASP Top 10
 ## Datos de la tarjeta
 
 - El backend nunca recibe el número de la tarjeta, el CVC ni la fecha de vencimiento: el navegador los envía directamente a la pasarela de pagos, que devuelve un token de un solo uso.
-- El número, el CVC y el vencimiento solo viven en el estado local del formulario: no llegan al store, a `localStorage`, a la base de datos ni a los logs.
+- El número, el CVC y el vencimiento solo viven en el estado local del formulario: no llegan al store, a `localStorage`, a la base de datos ni a los logs. Las Redux DevTools solo se activan en desarrollo, porque la acción que tokeniza la tarjeta la lleva como argumento.
 - Para recuperar el progreso al refrescar la página, el frontend guarda en `localStorage` el paso del flujo, el producto, los datos del cliente y de entrega y la transacción. De la tarjeta guarda el token de un solo uso (solo entre el resumen y el pago; se borra al terminar), la franquicia y los últimos 4 dígitos. "Volver a la tienda" y "Cancelar compra" lo borran todo.
 - Como el formulario de la tarjeta es parte de la aplicación, la página de pago está dentro del alcance de PCI DSS (SAQ A-EP): sus scripts deben estar controlados.
 
