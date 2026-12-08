@@ -14,6 +14,7 @@ describe('App', () => {
   it('loads the catalog and opens the payment form for the chosen product', async () => {
     renderWithStore(<App />);
 
+    expect(screen.getByText("Raul's Technology Shop")).toBeInTheDocument();
     await userEvent.click(
       await screen.findByRole('button', {
         name: 'Pagar con tarjeta de crédito',

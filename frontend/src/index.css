@@ -156,8 +156,9 @@ img {
 }
 
 .masthead__brand {
-  font-size: 2rem;
+  font-size: clamp(1.5rem, 1rem + 3vw, 2rem);
   font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.02em;
 }
 

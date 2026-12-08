@@ -30,7 +30,7 @@ export default function App() {
   return (
     <>
       <header className="masthead">
-        <p className="masthead__brand">Tecla</p>
+        <p className="masthead__brand">Raul&apos;s Technology Shop</p>
         <p className="masthead__tagline">
           Equipo para tu escritorio, con envío a todo el país.
         </p>

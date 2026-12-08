@@ -50,6 +50,8 @@ Despliega toda la aplicación (backend y frontend). Requiere el AWS CLI con cred
 6. Lo sube al bucket: los archivos de `assets/` (con hash en el nombre) se guardan en caché un año; `index.html` y el resto se revalidan en cada visita.
 7. Imprime la URL del frontend, de la API y de Swagger.
 
+Si solo cambió el frontend y el stack ya existe, `npm run deploy:frontend` hace únicamente los pasos 5 y 6: toma la URL de la API de las salidas del stack.
+
 Las llaves de la pasarela se leen de `.env` y llegan a CloudFormation como parámetros `NoEcho`: no se versionan ni se muestran en la consola de CloudFormation. La función corre con `NODE_ENV=production` y `PERSISTENCE=dynamodb`, y su rol solo puede leer y escribir sus 3 tablas. Su `CORS_ORIGIN` es el dominio de CloudFront, que el stack conoce, así que en AWS no se toma de `.env`.
 
 El bucket del frontend no es público: solo CloudFront lo lee (Origin Access Control). CloudFront redirige HTTP a HTTPS y agrega encabezados de seguridad: `Content-Security-Policy`, HSTS, `X-Content-Type-Options`, `X-Frame-Options` y `Referrer-Policy`. La CSP solo permite recursos del propio dominio y conexiones a la API y a la pasarela; la URL de la pasarela llega como parámetro desde `.env`.
