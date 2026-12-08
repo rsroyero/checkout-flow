@@ -14,7 +14,7 @@ Componente ──dispatch(acción)──▶ Store (slices) ──estado──▶
 frontend/src/
 ├── app/          Store, hooks tipados y persistencia del checkout
 ├── features/
-│   ├── catalog/  Productos y tarifas: slice, página del catálogo y tarjeta de producto
+│   ├── catalog/  Productos y tarifas: slice, página del catálogo, tarjeta de producto y barra de compra
 │   └── checkout/ Proceso de pago: slice, modal de tarjeta y entrega, resumen y resultado
 ├── services/     Cliente del backend, tokenización de la tarjeta y almacenamiento local
 ├── shared/       Formato de dinero, utilidades de tarjeta y componentes visuales
@@ -36,7 +36,7 @@ frontend/src/
 
 | Paso | Pantalla |
 |---|---|
-| `product` | 1 y 5. Catálogo con precio, descripción y unidades disponibles |
+| `product` | 1 y 5. Catálogo con precio, descripción y unidades disponibles; se elige un producto (grupo de radio) y la barra de compra tiene la cantidad y el único botón de pago |
 | `details` | 2. Modal con la tarjeta (detecta Visa y Mastercard) y los datos de entrega |
 | `summary` | 3. Resumen en un backdrop: producto, tarifa base, envío y total |
 | `processing` | El mismo backdrop mientras se crea la transacción y se espera el resultado |

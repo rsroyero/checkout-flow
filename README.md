@@ -15,7 +15,7 @@ La pasarela de pagos funciona en modo sandbox: no se mueve dinero real. Tarjetas
 
 ## Flujo
 
-1. **Producto:** catálogo con descripción, precio y unidades disponibles.
+1. **Producto:** catálogo con descripción, precio y unidades disponibles. Se elige un producto y la cantidad, y un único botón "Pagar con tarjeta de crédito" inicia el pago.
 2. **Tarjeta y entrega:** modal "Pagar con tarjeta de crédito" que valida la tarjeta (detecta Visa y Mastercard) y los datos de entrega. La tarjeta se tokeniza en el navegador.
 3. **Resumen:** backdrop con el valor del producto, la tarifa base y el envío.
 4. **Estado final:** el backend crea la transacción en `PENDING`, cobra con el token y la cierra como aprobada, rechazada o con error, asignando la entrega y actualizando el stock.
@@ -143,7 +143,7 @@ Pruebas unitarias con Jest en los dos proyectos. `npm test` falla si la cobertur
 | Proyecto | Suites | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|
 | Backend | 22 | 188 | 100 % | 93,17 % | 100 % | 100 % |
-| Frontend | 21 | 129 | 98,74 % | 98,76 % | 100 % | 99,42 % |
+| Frontend | 21 | 132 | 98,77 % | 98,83 % | 100 % | 99,44 % |
 
 ```bash
 cd backend && npm test     # o: cd frontend && npm test
