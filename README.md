@@ -142,7 +142,7 @@ Pruebas unitarias con Jest en los dos proyectos. `npm test` falla si la cobertur
 
 | Proyecto | Suites | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|
-| Backend | 22 | 188 | 100 % | 93,17 % | 100 % | 100 % |
+| Backend | 25 | 219 | 100 % | 93,83 % | 100 % | 100 % |
 | Frontend | 21 | 136 | 98,78 % | 98,85 % | 100 % | 99,45 % |
 
 ```bash
@@ -157,6 +157,7 @@ Qué cubre cada proyecto y qué queda fuera de la cobertura, en [backend/README.
 - HTTPS en el frontend (CloudFront redirige HTTP a HTTPS) y en la API. Encabezados de seguridad con helmet en la API y con CloudFront en el frontend, incluida una Content-Security-Policy que solo permite recursos propios y conexiones a la API y a la pasarela.
 - CORS limitado al dominio del frontend; validación de todas las entradas; los montos los calcula el backend.
 - Las llaves de la pasarela viven en `.env` (ignorado por git) y llegan a AWS como parámetros `NoEcho`; la Lambda solo tiene permisos sobre sus tablas.
+- Logs en JSON en CloudWatch, con el id de cada petición (encabezado `X-Request-Id`): peticiones, transacciones, llamadas a la pasarela y errores, sin datos de la tarjeta, llaves ni datos personales. Detalle en [docs/arquitectura.md](docs/arquitectura.md#logs).
 
 Lineamientos de PCI DSS y OWASP Top 10 en [docs/seguridad.md](docs/seguridad.md).
 

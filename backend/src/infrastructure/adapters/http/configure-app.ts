@@ -3,11 +3,13 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppConfig } from '../../config/app-config';
 import { HttpErrorFilter } from './http-error.filter';
+import { requestLogging } from './request-logging.middleware';
 
 export const configureApp = (
   app: INestApplication,
   config: AppConfig,
 ): void => {
+  app.use(requestLogging);
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigin });
   app.useGlobalPipes(

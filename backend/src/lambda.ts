@@ -11,6 +11,8 @@ import express from 'express';
 import { AppModule } from './app.module';
 import { configureApp } from './infrastructure/adapters/http/configure-app';
 import { loadConfig } from './infrastructure/config/app-config';
+import { runWithRequestId } from './infrastructure/logging/request-context';
+import { TraceLogger } from './infrastructure/logging/trace-logger';
 
 type HttpHandler = Handler<APIGatewayProxyEventV2, APIGatewayProxyResultV2>;
 
@@ -22,6 +24,7 @@ const bootstrap = async (): Promise<HttpHandler> => {
   const app = await NestFactory.create(
     AppModule.register(config),
     new ExpressAdapter(expressApp),
+    { logger: new TraceLogger() },
   );
   configureApp(app, config);
   await app.init();
@@ -34,5 +37,7 @@ export const handler = async (
 ): Promise<APIGatewayProxyResultV2 | void> => {
   server ??= bootstrap();
   const proxy = await server;
-  return proxy(event, context, () => undefined);
+  return runWithRequestId(context.awsRequestId, () =>
+    proxy(event, context, () => undefined),
+  );
 };

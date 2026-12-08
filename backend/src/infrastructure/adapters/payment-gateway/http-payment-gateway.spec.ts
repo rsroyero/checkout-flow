@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Customer } from '../../../domain/entities/customer';
 import { Product } from '../../../domain/entities/product';
@@ -232,7 +233,7 @@ describe('HttpPaymentGateway', () => {
       fetchFn.mockResolvedValueOnce(jsonResponse(404, null));
 
       await expect(gateway.findPayment('gw-404')).rejects.toThrow(
-        new PaymentGatewayRequestError('/transactions/gw-404', 404),
+        new PaymentGatewayRequestError('findTransaction', 404),
       );
     });
 
@@ -260,10 +261,168 @@ describe('HttpPaymentGateway', () => {
       globalFetch.mockRestore();
     });
 
-    it('names the error after its class', () => {
-      expect(new PaymentGatewayRequestError('/transactions', 500).name).toBe(
-        'PaymentGatewayRequestError',
+    it('names the operation, not the path, in the error message', () => {
+      expect(new PaymentGatewayRequestError('getMerchant', 401).message).toBe(
+        'Payment gateway getMerchant failed with HTTP 401',
       );
     });
+
+    it('names the error after its class', () => {
+      expect(
+        new PaymentGatewayRequestError('createTransaction', 500).name,
+      ).toBe('PaymentGatewayRequestError');
+    });
+  });
+  describe('logs', () => {
+    const log = jest.spyOn(Logger.prototype, 'log');
+    const warn = jest.spyOn(Logger.prototype, 'warn');
+    const error = jest.spyOn(Logger.prototype, 'error');
+
+    beforeEach(() => {
+      for (const spy of [log, warn, error]) {
+        spy.mockReset().mockImplementation(() => undefined);
+      }
+    });
+
+    afterAll(() => {
+      log.mockRestore();
+      warn.mockRestore();
+      error.mockRestore();
+    });
+
+    const allLogs = () =>
+      JSON.stringify([log.mock.calls, warn.mock.calls, error.mock.calls]);
+
+    it('logs each call with its operation, status and duration', async () => {
+      fetchFn
+        .mockResolvedValueOnce(jsonResponse(200, merchant))
+        .mockResolvedValueOnce(
+          jsonResponse(201, gatewayTransaction('APPROVED', null)),
+        );
+
+      await gateway.createPayment(transaction, 'tok_test_123');
+
+      expect(log.mock.calls).toEqual([
+        [
+          {
+            event: 'payment_gateway_request',
+            operation: 'getMerchant',
+            statusCode: 200,
+            durationMs: expect.any(Number) as number,
+          },
+        ],
+        [
+          {
+            event: 'payment_gateway_request',
+            operation: 'createTransaction',
+            statusCode: 201,
+            durationMs: expect.any(Number) as number,
+          },
+        ],
+      ]);
+    });
+
+    it('never logs the keys, the card token, the signature or the customer email', async () => {
+      fetchFn
+        .mockResolvedValueOnce(jsonResponse(200, merchant))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ error: { type: 'INPUT_VALIDATION_ERROR' } }),
+            { status: 422 },
+          ),
+        );
+
+      await expect(
+        gateway.createPayment(transaction, 'tok_test_123'),
+      ).rejects.toThrow(PaymentGatewayRequestError);
+
+      const logs = allLogs();
+      for (const secret of [
+        'pub_test_key',
+        'prv_test_key',
+        'test_integrity_secret',
+        'tok_test_123',
+        'ana@example.com',
+      ]) {
+        expect(logs).not.toContain(secret);
+      }
+    });
+
+    it('logs an error answer as a warning with the error type of the provider', async () => {
+      fetchFn.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: { type: 'INPUT_VALIDATION_ERROR' } }),
+          { status: 422 },
+        ),
+      );
+
+      await expect(gateway.findPayment('gw-123')).rejects.toThrow(
+        new PaymentGatewayRequestError('findTransaction', 422),
+      );
+
+      expect(warn).toHaveBeenCalledWith({
+        event: 'payment_gateway_request',
+        operation: 'findTransaction',
+        statusCode: 422,
+        durationMs: expect.any(Number) as number,
+        errorType: 'INPUT_VALIDATION_ERROR',
+      });
+    });
+
+    it.each([
+      ['a body that is not JSON', new Response('<html>', { status: 503 })],
+      [
+        'an error type that is not text',
+        new Response('{"error":{"type":42}}', { status: 500 }),
+      ],
+    ])('logs no error type for %s', async (_case, response) => {
+      fetchFn.mockResolvedValueOnce(response);
+
+      await expect(gateway.findPayment('gw-123')).rejects.toThrow(
+        PaymentGatewayRequestError,
+      );
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ errorType: undefined }),
+      );
+    });
+
+    it('cuts a long error type', async () => {
+      fetchFn.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { type: 'X'.repeat(500) } }), {
+          status: 400,
+        }),
+      );
+
+      await expect(gateway.findPayment('gw-123')).rejects.toThrow(
+        PaymentGatewayRequestError,
+      );
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ errorType: 'X'.repeat(64) }),
+      );
+    });
+
+    it.each([
+      ['TimeoutError', new DOMException('timed out', 'TimeoutError')],
+      ['TypeError', new TypeError('fetch failed')],
+      ['string', 'offline'],
+      ['object', { code: 'ECONNRESET' }],
+      ['object', { name: 42 }],
+    ])(
+      'logs an unreachable provider with the reason %s',
+      async (reason, failure) => {
+        fetchFn.mockRejectedValueOnce(failure);
+
+        await expect(gateway.findPayment('gw-123')).rejects.toBe(failure);
+
+        expect(error).toHaveBeenCalledWith({
+          event: 'payment_gateway_unreachable',
+          operation: 'findTransaction',
+          reason,
+          durationMs: expect.any(Number) as number,
+        });
+      },
+    );
   });
 });

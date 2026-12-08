@@ -53,7 +53,14 @@ export class HttpErrorFilter implements ExceptionFilter {
       return;
     }
 
-    this.logger.error(exception);
+    this.logger.error(
+      {
+        event: 'unexpected_error',
+        error: exception instanceof Error ? exception.name : typeof exception,
+        message: exception instanceof Error ? exception.message : undefined,
+      },
+      exception instanceof Error ? exception.stack : undefined,
+    );
     response.status(statusCode).json({
       statusCode,
       error:
