@@ -143,7 +143,7 @@ Pruebas unitarias con Jest en los dos proyectos. `npm test` falla si la cobertur
 | Proyecto | Suites | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|
 | Backend | 22 | 188 | 100 % | 93,17 % | 100 % | 100 % |
-| Frontend | 21 | 132 | 98,77 % | 98,83 % | 100 % | 99,44 % |
+| Frontend | 21 | 136 | 98,78 % | 98,85 % | 100 % | 99,45 % |
 
 ```bash
 cd backend && npm test     # o: cd frontend && npm test
@@ -159,6 +159,23 @@ Qué cubre cada proyecto y qué queda fuera de la cobertura, en [backend/README.
 - Las llaves de la pasarela viven en `.env` (ignorado por git) y llegan a AWS como parámetros `NoEcho`; la Lambda solo tiene permisos sobre sus tablas.
 
 Lineamientos de PCI DSS y OWASP Top 10 en [docs/seguridad.md](docs/seguridad.md).
+
+### Mozilla Observatory
+
+[Resultado del frontend desplegado](https://developer.mozilla.org/en-US/observatory/analyze?host=d3ssppcxqx7r14.cloudfront.net) (8 de diciembre de 2026): **calificación A+, 115/100, 12 de 12 pruebas superadas**.
+
+| Prueba | Resultado |
+|---|---|
+| Content Security Policy | Implementada sin `unsafe-inline` ni `unsafe-eval` (+5) |
+| Strict Transport Security | `max-age` de un año, con `includeSubDomains` |
+| Redirección | HTTP redirige a HTTPS |
+| Referrer Policy | `strict-origin-when-cross-origin` (+5) |
+| X-Frame-Options | `DENY` y `frame-ancestors 'none'` en la CSP (+5) |
+| X-Content-Type-Options | `nosniff` |
+| Cookies | No usa cookies |
+| Subresource Integrity | No aplica: todos los scripts se sirven desde el propio dominio |
+| Cross-Origin Resource Sharing | El contenido no se comparte con otros orígenes |
+| Cross-Origin Embedder, Opener y Resource Policy | No se exigen para la calificación |
 
 ## Ejecución local
 

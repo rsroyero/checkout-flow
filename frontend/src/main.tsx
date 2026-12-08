@@ -31,6 +31,7 @@ const store = makeStore(
     delay,
   },
   { checkout: restoreCheckout(checkoutStorage.load()) },
+  import.meta.env.DEV,
 );
 persistCheckout(store, checkoutStorage);
 

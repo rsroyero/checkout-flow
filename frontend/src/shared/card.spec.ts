@@ -17,6 +17,9 @@ describe('card helpers', () => {
     ['4242 4242 4242 4242', 'VISA'],
     ['5555 5555 5555 4444', 'MASTERCARD'],
     ['2221 0000 0000 0009', 'MASTERCARD'],
+    ['2720 9900 0000 0000', 'MASTERCARD'],
+    ['2220 9900 0000 0000', null],
+    ['2721 0000 0000 0000', null],
     ['3782 822463 10005', null],
     ['', null],
   ])('detects the brand of %p', (cardNumber, brand) => {

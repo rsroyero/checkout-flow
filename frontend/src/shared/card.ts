@@ -1,6 +1,6 @@
 export type CardBrand = 'VISA' | 'MASTERCARD';
 
-const MASTERCARD_PREFIX = /^(5[1-5]|2(2[2-9]|[3-6]\d|7[01]|720))/;
+const MASTERCARD_PREFIX = /^(5[1-5]|2(22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720))/;
 const MAX_CARD_DIGITS = 16;
 
 export const digitsOnly = (value: string): string => value.replace(/\D/g, '');
