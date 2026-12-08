@@ -33,7 +33,8 @@ backend/src/
 │   │   │   └── in-memory/
 │   │   ├── payment-gateway/
 │   │   └── id-generator/
-│   └── config/
+│   ├── config/
+│   └── logging/
 ├── shared/
 ├── app.module.ts
 └── main.ts
@@ -54,6 +55,7 @@ backend/src/
 | `infrastructure/adapters/payment-gateway` | Adaptador de salida: integración con la pasarela de pagos |
 | `infrastructure/adapters/id-generator` | Adaptador de salida: genera ids con UUID v4 (`crypto.randomUUID`) |
 | `infrastructure/config` | Configuración y variables de entorno |
+| `infrastructure/logging` | Logs en JSON (`TraceLogger`) y el id de la petición en curso (`request-context`, con `AsyncLocalStorage`) |
 | `shared` | Utilidades transversales sin conocimiento del negocio |
 | `app.module.ts` | Módulo raíz de NestJS |
 | `main.ts` | Punto de entrada de la aplicación |
@@ -172,3 +174,17 @@ Detecta:
 - carpetas de primer nivel en `src/` que no corresponden a una capa.
 
 Devuelve código de salida `0` si no hay violaciones y `1` si las hay.
+
+## Logs
+
+Los logs se escriben en JSON en CloudWatch (`/aws/lambda/checkout-flow-api`, 7 días). Cada línea lleva el `requestId` de la petición: en Lambda es el `awsRequestId` de la invocación (el mismo de las líneas `START`/`REPORT`), en local un UUID. La API lo devuelve en el encabezado `X-Request-Id`.
+
+| Evento | Dónde | Nivel | Campos |
+|---|---|---|---|
+| `http_request` | `request-logging.middleware.ts` | `log` (2xx–3xx), `warn` (4xx), `error` (5xx) | método, ruta sin query string, código y duración |
+| `transaction_created`, `transaction_checked` | `transactions.controller.ts` | `log` | id, estado, producto, cantidad, total, id del cobro y motivo de la pasarela |
+| `payment_gateway_request` | `http-payment-gateway.ts` | `log`, o `warn` si la pasarela responde con error (con su `errorType`) | operación (`getMerchant`, `createTransaction`, `findTransaction`), código y duración |
+| `payment_gateway_unreachable` | `http-payment-gateway.ts` | `error` | operación, motivo (`TimeoutError`, `TypeError`…) y duración |
+| `unexpected_error` | `http-error.filter.ts` | `error` | tipo, mensaje y stack; la respuesta al cliente no lleva detalles |
+
+Nunca se registran cuerpos ni encabezados de las peticiones, query strings, datos del cliente (nombre, correo, teléfono, dirección), datos o token de la tarjeta, llaves, firma ni la ruta `/merchants/{llave pública}`.

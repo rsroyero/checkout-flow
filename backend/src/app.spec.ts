@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -78,6 +78,15 @@ describe('HTTP API', () => {
     bodyOf<{ availableStock: number }>(
       await api().get(`/products/${productId}`),
     ).availableStock;
+
+  const createPending = async (): Promise<string> => {
+    createPayment.mockResolvedValue(payment(TransactionStatus.PENDING));
+    const response = await api()
+      .post('/transactions')
+      .send(purchase())
+      .expect(201);
+    return bodyOf<TransactionBody>(response).id;
+  };
 
   beforeEach(async () => {
     createPayment.mockReset();
@@ -219,15 +228,6 @@ describe('HTTP API', () => {
   });
 
   describe('GET /transactions/:id', () => {
-    const createPending = async (): Promise<string> => {
-      createPayment.mockResolvedValue(payment(TransactionStatus.PENDING));
-      const response = await api()
-        .post('/transactions')
-        .send(purchase())
-        .expect(201);
-      return bodyOf<TransactionBody>(response).id;
-    };
-
     it('updates a PENDING transaction with the result of the provider', async () => {
       const id = await createPending();
       findPayment.mockResolvedValue(payment(TransactionStatus.APPROVED));
@@ -243,7 +243,7 @@ describe('HTTP API', () => {
     it('returns 502 when the provider fails', async () => {
       const id = await createPending();
       findPayment.mockRejectedValue(
-        new PaymentGatewayRequestError('/transactions/gw-123', 503),
+        new PaymentGatewayRequestError('findTransaction', 503),
       );
 
       await api().get(`/transactions/${id}`).expect(502, {
@@ -311,6 +311,102 @@ describe('HTTP API', () => {
           '/transactions/{id}',
           '/fees',
         ]),
+      );
+    });
+  });
+  describe('logs', () => {
+    const log = jest.spyOn(Logger.prototype, 'log');
+    const error = jest.spyOn(Logger.prototype, 'error');
+
+    beforeEach(() => {
+      log.mockReset().mockImplementation(() => undefined);
+      error.mockReset().mockImplementation(() => undefined);
+    });
+
+    afterAll(() => {
+      log.mockRestore();
+      error.mockRestore();
+    });
+
+    it('returns the request id in a header', async () => {
+      const response = await api().get('/fees').expect(200);
+
+      expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it('logs the created transaction without the personal data or the card token', async () => {
+      createPayment.mockResolvedValue(payment(TransactionStatus.APPROVED));
+
+      const { id } = bodyOf<TransactionBody>(
+        await api().post('/transactions').send(purchase()).expect(201),
+      );
+
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'transaction_created',
+          transactionId: id,
+          status: 'APPROVED',
+          productId: 'mechanical-keyboard',
+          quantity: 2,
+        }),
+      );
+      const logs = JSON.stringify(log.mock.calls);
+      for (const personal of [
+        'ana@example.com',
+        'Ana Gómez',
+        '3001234567',
+        'Calle 10',
+        'tok_test_123',
+      ]) {
+        expect(logs).not.toContain(personal);
+      }
+    });
+
+    it('logs the status of a checked transaction', async () => {
+      createPayment.mockResolvedValue(
+        payment(TransactionStatus.DECLINED, 'Fondos insuficientes'),
+      );
+      const { id } = bodyOf<TransactionBody>(
+        await api().post('/transactions').send(purchase()),
+      );
+
+      await api().get(`/transactions/${id}`).expect(200);
+
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'transaction_checked',
+          transactionId: id,
+          status: 'DECLINED',
+          statusMessage: 'Fondos insuficientes',
+        }),
+      );
+    });
+
+    it('logs an unexpected error with its stack but answers without details', async () => {
+      const id = await createPending();
+      findPayment.mockRejectedValue(new Error('database exploded'));
+
+      await api().get(`/transactions/${id}`).expect(500);
+
+      expect(error).toHaveBeenCalledWith(
+        {
+          event: 'unexpected_error',
+          error: 'Error',
+          message: 'database exploded',
+        },
+        expect.stringContaining('database exploded'),
+      );
+    });
+
+    it('logs something thrown that is not an error', async () => {
+      const id = await createPending();
+      findPayment.mockRejectedValue('boom');
+
+      await api().get(`/transactions/${id}`).expect(500);
+
+      expect(error).toHaveBeenCalledWith(
+        { event: 'unexpected_error', error: 'string', message: undefined },
+        undefined,
       );
     });
   });

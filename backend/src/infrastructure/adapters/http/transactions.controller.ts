@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -17,12 +18,15 @@ import {
 } from '@nestjs/swagger';
 import { CreateTransactionUseCase } from '../../../application/use-cases/create-transaction.use-case';
 import { GetTransactionUseCase } from '../../../application/use-cases/get-transaction.use-case';
+import { Transaction } from '../../../domain/entities/transaction';
 import { CreateTransactionRequest } from './dto/create-transaction.request';
 import { TransactionResponse } from './dto/transaction.response';
 
 @ApiTags('transactions')
 @Controller('transactions')
 export class TransactionsController {
+  private readonly logger = new Logger(TransactionsController.name);
+
   constructor(
     private readonly createTransaction: CreateTransactionUseCase,
     private readonly getTransaction: GetTransactionUseCase,
@@ -40,9 +44,9 @@ export class TransactionsController {
   async create(
     @Body() request: CreateTransactionRequest,
   ): Promise<TransactionResponse> {
-    return new TransactionResponse(
-      await this.createTransaction.execute(request),
-    );
+    const result = await this.createTransaction.execute(request);
+    this.logTransaction('transaction_created', result.transaction);
+    return new TransactionResponse(result);
   }
 
   @Get(':id')
@@ -55,6 +59,22 @@ export class TransactionsController {
   async findOne(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ): Promise<TransactionResponse> {
-    return new TransactionResponse(await this.getTransaction.execute(id));
+    const result = await this.getTransaction.execute(id);
+    this.logTransaction('transaction_checked', result.transaction);
+    return new TransactionResponse(result);
+  }
+
+  /** Never logs the customer's personal data or the card. */
+  private logTransaction(event: string, transaction: Transaction): void {
+    this.logger.log({
+      event,
+      transactionId: transaction.id,
+      status: transaction.status,
+      productId: transaction.productId,
+      quantity: transaction.quantity,
+      totalAmountInCents: transaction.totalAmountInCents,
+      gatewayTransactionId: transaction.gatewayTransactionId,
+      statusMessage: transaction.statusMessage,
+    });
   }
 }
