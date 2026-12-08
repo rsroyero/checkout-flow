@@ -185,7 +185,7 @@ cd backend
 npm run deploy
 ```
 
-Despliega el stack `checkout-flow` (tablas, Lambda, API, bucket y CloudFront), carga los productos y publica el frontend compilado contra la API. Requiere el AWS CLI configurado. Detalle en [backend/README.md](backend/README.md#despliegue-en-aws).
+Despliega el stack `checkout-flow` (tablas, Lambda, API, bucket y CloudFront), carga los productos y publica el frontend compilado contra la API. Requiere el AWS CLI configurado. Si solo cambió el frontend, `npm run deploy:frontend` lo compila y lo publica sobre el stack existente. Detalle en [backend/README.md](backend/README.md#despliegue-en-aws).
 
 ## Uso de IA
 
