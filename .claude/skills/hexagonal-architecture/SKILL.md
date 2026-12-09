@@ -11,19 +11,16 @@ Todo código en `backend/src` pasa por esta skill en dos momentos: **antes de es
 
 ```
 infrastructure  ──▶  application  ──▶  domain
-                         │               │
-                         └──▶ shared ◀───┘
 ```
 
 | Capa | Puede importar | Paquetes npm / Node |
 |---|---|---|
-| `domain/` | `domain`, `shared` | ❌ ninguno (ni `@nestjs/*`, ni `node:*`, ni SDKs) |
-| `application/` | `application`, `domain`, `shared` | ❌ ninguno |
-| `shared/` | `shared` | ❌ ninguno |
+| `domain/` | `domain` | ❌ ninguno (ni `@nestjs/*`, ni `node:*`, ni SDKs) |
+| `application/` | `application`, `domain` | ❌ ninguno |
 | `infrastructure/` | todas las capas | ✅ |
 | `src/*.ts` (raíz: `app.module.ts`, `main.ts`) | todo; es la raíz de composición | ✅ |
 
-Ninguna capa importa la raíz de composición. No se crean carpetas de primer nivel fuera de estas cuatro.
+Ninguna capa importa la raíz de composición. No se crean carpetas de primer nivel fuera de estas tres.
 
 ## Paso 1 · Decidir dónde va cada pieza
 
@@ -38,7 +35,6 @@ Ninguna capa importa la raíz de composición. No se crean carpetas de primer ni
 | Habla con la base de datos | `infrastructure/adapters/persistence/` |
 | Habla con la pasarela de pagos | `infrastructure/adapters/payment-gateway/` |
 | Lee variables de entorno | `infrastructure/config/` |
-| Es genérico y no sabe nada del negocio | `shared/` |
 
 Ante la duda: si la lógica respondería igual con otra base de datos u otro framework web, es dominio o aplicación; si cambia al cambiar la tecnología, es infraestructura.
 
@@ -87,7 +83,7 @@ Ante la duda: si la lógica respondería igual con otra base de datos u otro fra
    ```bash
    node .claude/skills/hexagonal-architecture/scripts/check-architecture.mjs
    ```
-   Detecta imports entre capas no permitidos, paquetes externos en `domain`/`application`/`shared`, imports de la raíz de composición y carpetas que no son capas. Si falla, corrige y vuelve a ejecutarlo hasta que pase.
+   Detecta imports entre capas no permitidos, paquetes externos en `domain`/`application`, imports de la raíz de composición y carpetas que no son capas. Si falla, corrige y vuelve a ejecutarlo hasta que pase.
 
 2. Revisa a mano lo que el script no puede detectar:
    - [ ] El controlador no contiene reglas de negocio ni condicionales sobre el estado de las entidades.

@@ -5,8 +5,6 @@
  * Scans every .ts file and reports imports that break the dependency rule:
  *
  *   infrastructure ──▶ application ──▶ domain
- *                          │              │
- *                          └──▶ shared ◀──┘
  *
  * Usage: node check-architecture.mjs [path/to/backend/src]
  * Exit code 0 = no violations, 1 = violations found, 2 = bad input.
@@ -29,10 +27,9 @@ if (!existsSync(srcDir) || !statSync(srcDir).isDirectory()) {
  * main.ts) are the composition root and may import anything.
  */
 const RULES = {
-  domain: { layers: ['domain', 'shared'], externals: false },
-  application: { layers: ['application', 'domain', 'shared'], externals: false },
-  shared: { layers: ['shared'], externals: false },
-  infrastructure: { layers: ['infrastructure', 'application', 'domain', 'shared'], externals: true },
+  domain: { layers: ['domain'], externals: false },
+  application: { layers: ['application', 'domain'], externals: false },
+  infrastructure: { layers: ['infrastructure', 'application', 'domain'], externals: true },
 };
 
 const IMPORT_PATTERNS = [

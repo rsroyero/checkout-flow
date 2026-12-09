@@ -114,14 +114,19 @@ export class CreateTransactionUseCase {
     product.applyStockChange(transaction.stockChange());
   }
 
-  private charge(
+  private async charge(
     transaction: Transaction,
     cardToken: string,
   ): Promise<Transaction> {
-    return this.paymentGateway.createPayment(transaction, cardToken).then(
-      (payment) => applyPaymentResult(transaction, payment),
-      () => transaction.fail(PAYMENT_PROVIDER_UNAVAILABLE_MESSAGE),
-    );
+    try {
+      const payment = await this.paymentGateway.createPayment(
+        transaction,
+        cardToken,
+      );
+      return applyPaymentResult(transaction, payment);
+    } catch {
+      return transaction.fail(PAYMENT_PROVIDER_UNAVAILABLE_MESSAGE);
+    }
   }
 
   private async saveResult(

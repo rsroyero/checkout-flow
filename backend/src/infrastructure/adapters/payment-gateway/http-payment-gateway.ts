@@ -160,12 +160,9 @@ export class HttpPaymentGateway implements PaymentGateway {
 }
 
 const failureName = (error: unknown): string =>
-  typeof error === 'object' &&
-  error !== null &&
-  'name' in error &&
-  typeof error.name === 'string'
+  error instanceof Error || error instanceof DOMException
     ? error.name
-    : typeof error;
+    : 'UnknownError';
 
 const errorTypeOf = async (response: Response): Promise<string | undefined> => {
   const body = (await response.json().catch(() => undefined)) as

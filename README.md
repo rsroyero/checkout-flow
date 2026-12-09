@@ -45,7 +45,7 @@ checkout-flow/
 | Pruebas | Jest (backend: Supertest; frontend: Testing Library) |
 | Calidad de código | ESLint + Prettier (backend), oxlint + Prettier (frontend) |
 
-Detalle y versiones en [docs/tecnologias.md](docs/tecnologias.md).
+Se usa NestJS 11 y no 12 porque las pruebas son con Jest, y NestJS 12 solo funciona con ESM y trae Vitest. El frontend corre las pruebas con `@swc/jest` porque TypeScript 7 no ofrece la API que necesita `ts-jest`.
 
 ## Arquitectura
 
@@ -142,7 +142,7 @@ Pruebas unitarias con Jest en los dos proyectos. `npm test` falla si la cobertur
 
 | Proyecto | Suites | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|
-| Backend | 25 | 219 | 100 % | 93,83 % | 100 % | 100 % |
+| Backend | 25 | 217 | 100 % | 93,72 % | 100 % | 100 % |
 | Frontend | 21 | 136 | 98,78 % | 98,85 % | 100 % | 99,45 % |
 
 ```bash
@@ -161,22 +161,7 @@ Qué cubre cada proyecto y qué queda fuera de la cobertura, en [backend/README.
 
 Lineamientos de PCI DSS y OWASP Top 10 en [docs/seguridad.md](docs/seguridad.md).
 
-### Mozilla Observatory
-
-[Resultado del frontend desplegado](https://developer.mozilla.org/en-US/observatory/analyze?host=d3ssppcxqx7r14.cloudfront.net) (8 de diciembre de 2026): **calificación A+, 115/100, 12 de 12 pruebas superadas**.
-
-| Prueba | Resultado |
-|---|---|
-| Content Security Policy | Implementada sin `unsafe-inline` ni `unsafe-eval` (+5) |
-| Strict Transport Security | `max-age` de un año, con `includeSubDomains` |
-| Redirección | HTTP redirige a HTTPS |
-| Referrer Policy | `strict-origin-when-cross-origin` (+5) |
-| X-Frame-Options | `DENY` y `frame-ancestors 'none'` en la CSP (+5) |
-| X-Content-Type-Options | `nosniff` |
-| Cookies | No usa cookies |
-| Subresource Integrity | No aplica: todos los scripts se sirven desde el propio dominio |
-| Cross-Origin Resource Sharing | El contenido no se comparte con otros orígenes |
-| Cross-Origin Embedder, Opener y Resource Policy | No se exigen para la calificación |
+[Mozilla Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=d3ssppcxqx7r14.cloudfront.net) califica el frontend desplegado con A+ (8 de diciembre de 2026).
 
 ## Ejecución local
 

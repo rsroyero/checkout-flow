@@ -50,9 +50,7 @@ Al pagar, `payOrder` crea la transacción en el backend y `trackTransaction` con
 
 ## Recuperar el progreso al refrescar
 
-`persistCheckout` guarda el slice `checkout` en `localStorage` en cada cambio, y `main.tsx` lo restaura al cargar. Si la página se recarga mientras se procesa el pago, `resumeCheckout` retoma la consulta de la transacción.
-
-Los datos de la tarjeta solo viven en el estado local del formulario: el número, el CVC y el vencimiento van directo a la pasarela de pagos, y al store llegan únicamente el token de un solo uso, la franquicia y los últimos 4 dígitos. El token se descarta al terminar el pago, y "Volver a la tienda" o "Cancelar compra" borran también los datos personales.
+`persistCheckout` guarda el slice `checkout` en `localStorage` en cada cambio, y `main.tsx` lo restaura al cargar. Si la página se recarga mientras se procesa el pago, `resumeCheckout` retoma la consulta de la transacción. Los datos de la tarjeta nunca entran al store ([seguridad](seguridad.md#datos-de-la-tarjeta)).
 
 ## Reglas
 

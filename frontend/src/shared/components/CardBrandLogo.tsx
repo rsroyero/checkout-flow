@@ -1,11 +1,6 @@
-import type { CardBrand } from '../card';
+import { CARD_BRAND_NAMES, type CardBrand } from '../card';
 
 type Props = { brand: CardBrand; active?: boolean };
-
-const LABELS: Record<CardBrand, string> = {
-  VISA: 'Visa',
-  MASTERCARD: 'Mastercard',
-};
 
 export function CardBrandLogo({ brand, active = true }: Props) {
   return (
@@ -15,7 +10,7 @@ export function CardBrandLogo({ brand, active = true }: Props) {
       width="48"
       height="30"
       role="img"
-      aria-label={LABELS[brand]}
+      aria-label={CARD_BRAND_NAMES[brand]}
     >
       <rect width="48" height="30" rx="4" fill="#fff" stroke="#c9d1da" />
       {brand === 'VISA' ? (

@@ -406,9 +406,7 @@ describe('HttpPaymentGateway', () => {
     it.each([
       ['TimeoutError', new DOMException('timed out', 'TimeoutError')],
       ['TypeError', new TypeError('fetch failed')],
-      ['string', 'offline'],
-      ['object', { code: 'ECONNRESET' }],
-      ['object', { name: 42 }],
+      ['UnknownError', 'offline'],
     ])(
       'logs an unreachable provider with the reason %s',
       async (reason, failure) => {
