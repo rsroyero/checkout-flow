@@ -1,5 +1,10 @@
 export type CardBrand = 'VISA' | 'MASTERCARD';
 
+export const CARD_BRAND_NAMES: Record<string, string> = {
+  VISA: 'Visa',
+  MASTERCARD: 'Mastercard',
+};
+
 const MASTERCARD_PREFIX = /^(5[1-5]|2(22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720))/;
 const MAX_CARD_DIGITS = 16;
 

@@ -42,9 +42,9 @@ node .claude/skills/hexagonal-architecture/scripts/check-architecture.mjs   # sa
 
 ## Arquitectura del backend
 
-Arquitectura hexagonal (puertos y adaptadores) en `backend/src`, con la regla de dependencias `infrastructure → application → domain`, y `shared/` accesible desde todas:
+Arquitectura hexagonal (puertos y adaptadores) en `backend/src`, con la regla de dependencias `infrastructure → application → domain`:
 
-- `domain/` (entities, enums, errors, ports), `application/use-cases/` y `shared/` son TypeScript puro: no importan `@nestjs/*`, `node:*`, SDKs ni ningún paquete npm, y las entidades no llevan decoradores.
+- `domain/` (entities, enums, errors, ports) y `application/` son TypeScript puro: no importan `@nestjs/*`, `node:*`, SDKs ni ningún paquete npm, y las entidades no llevan decoradores.
 - Las entidades (`domain/entities/`) son clases y sus reglas de negocio son métodos. Los campos se declaran como parámetros `readonly` del constructor, sin tipos `Props` aparte; los opcionales van al final.
 - `infrastructure/adapters/` contiene los adaptadores: `http/` (entrada), `persistence/` y `payment-gateway/` (salida). `infrastructure/config/` lee el entorno.
 - Los archivos en la raíz de `src/` (`app.module.ts`, `main.ts`) son la raíz de composición: ninguna capa los importa, y no se crean otras carpetas de primer nivel en `src/` (el verificador lo rechaza).

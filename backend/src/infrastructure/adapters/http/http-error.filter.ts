@@ -61,16 +61,13 @@ export class HttpErrorFilter implements ExceptionFilter {
       },
       exception instanceof Error ? exception.stack : undefined,
     );
-    response.status(statusCode).json({
-      statusCode,
-      error:
-        statusCode === HttpStatus.BAD_GATEWAY
-          ? 'PaymentProviderError'
-          : 'InternalServerError',
-      message:
-        statusCode === HttpStatus.BAD_GATEWAY
-          ? 'Payment provider unavailable'
-          : 'Internal server error',
-    });
+    const body =
+      statusCode === HttpStatus.BAD_GATEWAY
+        ? {
+            error: 'PaymentProviderError',
+            message: 'Payment provider unavailable',
+          }
+        : { error: 'InternalServerError', message: 'Internal server error' };
+    response.status(statusCode).json({ statusCode, ...body });
   }
 }
